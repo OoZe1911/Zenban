@@ -33,7 +33,7 @@ Env vars: `ZENBAN_DB` (default `zenban.db` at repo root), `ZENBAN_HOST`, `ZENBAN
   - `js/common.js`: shared helpers exposed as `window.Zenban` (`api()`, avatar, priority pill, inline SVG icons). One file per page on top of it, e.g. `js/board.js`.
   - Insert user data with `textContent` only, never `innerHTML` (XSS).
   - Fonts and icons are **self-hosted**, with no CDN, because the server runs on a LAN: Inter in `static/fonts/` with its OFL license, and icons as inline SVG. `tests/test_pages.py` checks that nothing is loaded from the internet.
-- **Multi-user sync**: polling every 3–5 s; last write wins.
+- **Multi-user sync**: polling every 3–5 s; last write wins. The polling refresh must not re-render the board while a drag (`drag` in `board.js`) or a popup is in progress.
 - **Deployment target**: Red Hat server on a secured LAN with no login. Development happens on the user's Mac.
 - **Tests**: `tests/`, using the Flask test client and a temporary DB. The `fake_clock` fixture makes timestamps strictly increasing.
 

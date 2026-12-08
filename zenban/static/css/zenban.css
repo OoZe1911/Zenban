@@ -384,3 +384,28 @@ body {
   border-top: 1px solid #E6E9EE;
 }
 .modal-footer-end { display: flex; gap: 10px; }
+
+/* --- Drag & drop -------------------------------------------------------- */
+
+.card[draggable="true"] { cursor: grab; user-select: none; }
+.card.is-dragging { display: none; }
+
+.drag-ghost {           /* untransformed wrapper handed to setDragImage */
+  position: fixed;
+  top: -1000px;
+  left: -1000px;
+}
+.drag-ghost-card {
+  transform: rotate(3deg);
+  box-shadow: 0 10px 24px rgba(9, 30, 66, 0.3);
+}
+
+.drop-placeholder {
+  flex-shrink: 0;
+  border: 2px dashed #8FA6C2;
+  border-radius: var(--radius-card);
+  background: rgba(47, 93, 140, 0.08);
+}
+
+/* Hide "No cards" while a card is hovering over the empty column. */
+.column-cards:has(.drop-placeholder) .column-empty { display: none; }
