@@ -1,0 +1,56 @@
+# CLAUDE.md
+
+Zenban (Zen + Kanban) is a deliberately simple Trello-like board for a team of 3.
+Guiding principle: **K.I.S.S.** Build small bricks one after the other, each one usable and tested before the next. Don't add features, dependencies or abstractions that weren't asked for.
+
+## Working conventions
+
+- Talk with the user in **French**. Everything in the product (UI text, code, comments, commit messages, docs) is in **English**.
+- Run everything from the repo root with the venv's Python: `./venv/bin/python ...` (Python 3.15). Never commit `venv/`.
+- Don't commit or push unless the user asks. They review changes in GitKraken first.
+- Before starting a brick, check the plan with the user if anything in the spec is unclear.
+
+## Commands
+
+```bash
+./venv/bin/python -m pip install -r requirements-dev.txt   # dependencies
+./venv/bin/python run.py                                    # dev server on http://127.0.0.1:8000
+./venv/bin/python -m pytest                                 # tests (must stay green)
+```
+
+Env vars: `ZENBAN_DB` (default `zenban.db` at repo root), `ZENBAN_HOST`, `ZENBAN_PORT` (default 8000; avoid 5000, used by macOS AirPlay), `ZENBAN_DEBUG=1`.
+
+## Architecture
+
+- **Backend**: Flask (chosen over FastAPI: pure Python, no build issues on 3.15, easy on Red Hat).
+  - `zenban/__init__.py`: `create_app()`, JSON errors for `/api/*`.
+  - `zenban/db.py`: SQLite (stdlib `sqlite3`), one connection per request, WAL mode, schema created at startup. Writes go through `transaction()` (`BEGIN IMMEDIATE`).
+  - `zenban/cards.py`: all business rules and validation. Raises `ValidationError` (400), `NotFound` (404), `Conflict` (409).
+  - `zenban/api.py`: thin REST layer under `/api`. The README documents the endpoints; keep it in sync.
+- **Frontend** (coming next): vanilla HTML/CSS/JS served by Flask, no framework, no build step, native HTML5 drag & drop. Fonts and icons are **self-hosted**, with no CDN (the server runs on a LAN).
+- **Multi-user sync**: polling every 3–5 s; last write wins.
+- **Deployment target**: Red Hat server on a secured LAN with no login. Development happens on the user's Mac.
+- **Tests**: `tests/`, using the Flask test client and a temporary DB. The `fake_clock` fixture makes timestamps strictly increasing.
+
+## Domain rules (agreed with the user)
+
+- One `card` table. A card has a single `status` (`backlog`, `todo`, `in_progress`, `done` or `archived`) and a 0-based `position` inside that status. Positions are always renumbered without gaps.
+- Key `ZEN-<id>`: `id` is `AUTOINCREMENT` and never reused.
+- Fields: `title` (required), `priority` `low|medium|high` (default `low`), `assignee` (free text, no user accounts), `description` (large free text), `created_at`, `updated_at` (UTC ISO 8601).
+- `updated_at` changes when a field value really changes or when the status changes. It does **not** change when reordering within the same status.
+- Create from the Board → `todo`. Create from the Backlog screen → `backlog`. New cards go to the end of their list.
+- Moves are free between `todo`, `in_progress` and `done`. Any board card can go back to `backlog`. Backlog has a "Send to To Do" button.
+- Archive from any status (the action lives in the edit popup). Restore → `done`. Delete is only allowed for archived cards, with a custom HTML confirmation modal (never `window.confirm`).
+- Backlog and Archive are **list views** (Jira-like). Backlog rows are reorderable by drag & drop.
+
+## UI / design (direction "B", chosen by the user)
+
+Desktop only (latest Chrome/Firefox), no mobile.
+
+- **Mockups**: https://claude.ai/artifact/HZoiy8BumeQgaLZMC4QWtc. Use the "B" artboards: Board, Backlog, Archive and the Edit card popup.
+- **Board**: solid blue background `#2F5D8C`, dark translucent top bar (`rgba(0,0,0,0.22)`) with white text. The bar holds the logo and "Zenban" on the left, Board / Backlog / Archive tabs in the center and a white "+ Create" button on the right.
+- **Columns and cards**: light grey columns `#EBEEF2` with radius 12px and a header showing the name and a count badge. Cards are white with radius 10px.
+- **Card content**: the key, the title, a priority pill (Low grey `#55544D` on `#EFEEEA`, Medium `#9A5306` on `#FEF1DE`, High `#B42318` on `#FDECEA`), a description icon if there is one, and the assignee's initials avatar. The avatar's color is derived from the name; a dashed avatar means unassigned.
+- **Lists**: white panel on the blue background, grey header row, rows 58px high.
+- **Popups**: centered modal over a darkened and blurred backdrop.
+- **Typography and icons**: font Inter, Lucide-style stroke icons, both self-hosted.
