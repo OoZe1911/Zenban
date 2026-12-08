@@ -32,12 +32,15 @@ Env vars: `ZENBAN_DB` (default `zenban.db` at repo root), `ZENBAN_HOST`, `ZENBAN
   - `css/zenban.css`: all styles, with the design tokens as CSS variables in `:root`.
   - Pages: `/` → `index.html` + `js/board.js`, `/backlog` → `backlog.html` + `js/backlog.js`, `/archive` → `archive.html` + `js/archive.js`. Each page duplicates the small static top bar.
   - Shared scripts, all exposed on `window.Zenban`, loaded in this order:
-    - `js/common.js`: `api()`, `moveCard()`, avatar, priority pill, inline SVG icons, date formatting.
+    - `js/common.js`: `api()`, `moveCard()`, `makeLoader()`, `startPolling()`, error banner, avatar, priority pill, inline SVG icons, date formatting.
     - `js/card-modal.js`: the `<dialog>` card form, plus `openCreateCard()` / `openEditCard()` (each page passes its own status and popup actions), `openViewCard()` (read-only, for archived cards) and `openConfirm()`, the custom confirmation popup.
     - `js/dnd.js`: `enableDragAndDrop()`, generic over `[data-status]` containers holding a `[data-cards]` list, used for both board cards and backlog rows.
   - Insert user data with `textContent` only, never `innerHTML` (XSS).
   - Fonts and icons are **self-hosted**, with no CDN, because the server runs on a LAN: Inter in `static/fonts/` with its OFL license, and icons as inline SVG. `tests/test_pages.py` checks that nothing is loaded from the internet.
-- **Multi-user sync**: polling every 3–5 s; last write wins. The polling refresh must not re-render the board while a drag (`Zenban.isDragging()`) or a popup is in progress.
+- **Multi-user sync**: every page polls its data every 5 s with `Zenban.startPolling()`; last write wins.
+  - Polling is skipped while a popup is open, a drag is in progress (`Zenban.isDragging()`) or the tab is hidden. It runs again as soon as the tab is visible.
+  - Pages load through `Zenban.makeLoader()`. `load()` always re-renders (after the user's own actions). `load({ onlyIfChanged: true })` (polling) re-renders only if the server data changed, which keeps hover, scroll and keyboard focus.
+  - Error banner: load errors stay until the server is reachable again; action errors (`showError`) hide after 10 s.
 - **Deployment target**: Red Hat server on a secured LAN with no login. Development happens on the user's Mac.
 - **Tests**: `tests/`, using the Flask test client and a temporary DB. The `fake_clock` fixture makes timestamps strictly increasing.
 

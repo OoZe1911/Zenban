@@ -53,25 +53,24 @@
     if (count > 0 && empty) empty.remove();
   }
 
-  async function loadBacklog() {
-    try {
-      const cards = await api("/cards?status=backlog");
+  const loadBacklog = Zenban.makeLoader({
+    fetchData: () => api("/cards?status=backlog"),
+    render: (cards) => {
       rows.replaceChildren(...cards.sort((a, b) => a.position - b.position).map(renderRow));
       updateListChrome();
-      showError("");
-    } catch (err) {
-      showError("Can't load the backlog: " + err.message);
-    }
-  }
+    },
+    errorMessage: "Can't load the backlog",
+  });
 
   async function sendToTodo(cardId, button) {
     button.disabled = true;
     try {
       await moveCard(cardId, "todo");
+      await loadBacklog();
     } catch (err) {
+      await loadBacklog();
       showError("Can't send the card to To Do: " + err.message);
     }
-    await loadBacklog();
   }
 
   function openEdit(cardId) {
@@ -137,4 +136,5 @@
   });
 
   loadBacklog();
+  Zenban.startPolling(() => loadBacklog({ onlyIfChanged: true }));
 })();

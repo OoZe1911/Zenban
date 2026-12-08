@@ -48,10 +48,9 @@
     }
   }
 
-  async function loadBoard() {
-    const query = BOARD_STATUSES.map((s) => "status=" + s).join("&");
-    try {
-      const cards = await api("/cards?" + query);
+  const loadBoard = Zenban.makeLoader({
+    fetchData: () => api("/cards?" + BOARD_STATUSES.map((s) => "status=" + s).join("&")),
+    render: (cards) => {
       for (const column of board.querySelectorAll(".column")) {
         const status = column.dataset.status;
         renderColumn(column, cards
@@ -59,11 +58,9 @@
           .sort((a, b) => a.position - b.position));
       }
       updateColumnsChrome();
-      showError("");
-    } catch (err) {
-      showError("Can't load the board: " + err.message);
-    }
-  }
+    },
+    errorMessage: "Can't load the board",
+  });
 
   function openEdit(cardId) {
     Zenban.openEditCard(cardId, {
@@ -123,4 +120,5 @@
   });
 
   loadBoard();
+  Zenban.startPolling(() => loadBoard({ onlyIfChanged: true }));
 })();

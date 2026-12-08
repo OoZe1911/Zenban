@@ -57,17 +57,15 @@
     }
   }
 
-  async function loadArchive() {
-    try {
-      const cards = await api("/cards?status=archived");
+  const loadArchive = Zenban.makeLoader({
+    fetchData: () => api("/cards?status=archived"),
+    render: (cards) => {
       cards.sort((a, b) => b.updated_at.localeCompare(a.updated_at) || b.id - a.id);
       rows.replaceChildren(...cards.map(renderRow));
       updateListChrome();
-      showError("");
-    } catch (err) {
-      showError("Can't load the archive: " + err.message);
-    }
-  }
+    },
+    errorMessage: "Can't load the archive",
+  });
 
   async function restoreCard(cardId, button) {
     button.disabled = true;
@@ -122,4 +120,5 @@
   });
 
   loadArchive();
+  Zenban.startPolling(() => loadArchive({ onlyIfChanged: true }));
 })();

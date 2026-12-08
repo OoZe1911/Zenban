@@ -93,10 +93,15 @@
   }
 
   async function api(path, options = {}) {
-    const response = await fetch("/api" + path, {
-      headers: { "Content-Type": "application/json" },
-      ...options,
-    });
+    let response;
+    try {
+      response = await fetch("/api" + path, {
+        headers: { "Content-Type": "application/json" },
+        ...options,
+      });
+    } catch (err) {
+      throw new Error("the server can't be reached");   // network down, server stopped...
+    }
     if (response.status === 204) return null;
     const body = await response.json().catch(() => null);
     if (!response.ok) {
@@ -105,11 +110,26 @@
     return body;
   }
 
-  function showError(message) {
+  // Red banner under the top bar. Two kinds of messages:
+  // - action errors (showError): hidden after ACTION_ERROR_MS;
+  // - load errors (makeLoader): stay while the server can't be reached and
+  //   are cleared by the next successful load, which leaves action errors alone.
+  const ACTION_ERROR_MS = 10000;
+  let bannerTimer = null;
+  let bannerIsLoadError = false;
+
+  function setBanner(message, isLoadError) {
     const banner = document.getElementById("error-banner");
     if (!banner) return;
+    clearTimeout(bannerTimer);
     banner.textContent = message;
     banner.hidden = !message;
+    bannerIsLoadError = Boolean(message) && isLoadError;
+    if (message && !isLoadError) bannerTimer = setTimeout(() => setBanner("", false), ACTION_ERROR_MS);
+  }
+
+  function showError(message) {
+    setBanner(message, false);
   }
 
   // Move a card to a status; no position = end of the list.
@@ -138,8 +158,61 @@
     return [...byKey.values()].sort((a, b) => a.localeCompare(b));
   }
 
+  // --- Loading and live refresh -------------------------------------------
+  //
+  // makeLoader() wraps a page's fetch + render. load() always re-renders (use
+  // it after the user's own changes); load({ onlyIfChanged: true }) skips the
+  // render when the server data is the same as last time, so polling doesn't
+  // make the page flicker or lose the keyboard focus.
+  function makeLoader({ fetchData, render, errorMessage }) {
+    let lastSignature = null;
+    return async function load({ onlyIfChanged = false } = {}) {
+      try {
+        const data = await fetchData();
+        const signature = JSON.stringify(data);
+        if (!(onlyIfChanged && signature === lastSignature)) {
+          const focused = document.activeElement;
+          const focusedId = focused && focused.matches("[data-id]") ? focused.dataset.id : null;
+          render(data);
+          lastSignature = signature;
+          if (focusedId) {
+            const again = document.querySelector(`[data-id="${focusedId}"]`);
+            if (again) again.focus({ preventScroll: true });
+          }
+        }
+        if (bannerIsLoadError) setBanner("", true);
+      } catch (err) {
+        setBanner(errorMessage + ": " + err.message + ". Retrying automatically…", true);
+      }
+    };
+  }
+
+  const POLL_INTERVAL_MS = 5000;
+
+  // Refresh the page every few seconds so everyone sees the others' changes.
+  // Skipped while the user is busy (popup open, drag in progress) or the tab
+  // is hidden; refreshed at once when the tab comes back.
+  function startPolling(refresh) {
+    let running = false;
+    async function tick() {
+      const busy = document.querySelector("dialog[open]")
+        || (window.Zenban.isDragging && window.Zenban.isDragging());
+      if (running || busy || document.hidden) return;
+      running = true;
+      try {
+        await refresh();
+      } finally {
+        running = false;
+      }
+    }
+    setInterval(tick, POLL_INTERVAL_MS);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) tick();
+    });
+  }
+
   window.Zenban = {
     el, icon, avatar, priorityPill, api, showError, initials, avatarColor, knownAssignees,
-    formatDate, formatDay, STATUS_LABELS, moveCard, highlight,
+    formatDate, formatDay, STATUS_LABELS, moveCard, highlight, makeLoader, startPolling,
   };
 })();
