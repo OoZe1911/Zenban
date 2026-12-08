@@ -519,3 +519,37 @@ body {
 }
 .btn-outline:not(:disabled):hover { background: #EEF3F9; }
 .btn-outline .icon { width: 14px; height: 14px; stroke-width: 2.4; }
+
+/* --- Archive ------------------------------------------------------------ */
+
+.row-grid.row--archive,
+.row.row--archive { grid-template-columns: 80px minmax(0, 1fr) 110px 190px 120px 170px; }
+.row--archive .row-title { font-weight: 500; color: #4A4943; }
+
+.row-actions { justify-self: end; display: flex; align-items: center; gap: 6px; }
+.btn-secondary.btn-small .icon { width: 14px; height: 14px; stroke-width: 2.2; }
+
+.icon-btn--danger { color: var(--prio-high-fg); }
+.icon-btn--danger:hover { background: var(--prio-high-bg); color: var(--prio-high-fg); }
+
+/* --- Confirmation popup ------------------------------------------------- */
+
+.modal--small { width: 440px; }
+.modal-message { margin: 0; color: #4A4943; line-height: 1.5; }
+.modal-footer-end--alone { justify-content: flex-end; margin-top: 4px; }
+
+.btn-danger { background: var(--prio-high-fg); color: #FFFFFF; }
+.btn-danger:not(:disabled):hover { background: #912018; }
+
+.row--archive { cursor: pointer; }
+
+/* Read-only popup (archived cards): fields look like text, not inputs. */
+.modal--readonly .input {
+  border-color: #E6E9EE;
+  background: #F7F9FB;
+  color: var(--text);
+  opacity: 1;
+}
+.modal--readonly .input:focus { border-color: #E6E9EE; box-shadow: none; }
+.modal--readonly .input--description { resize: none; }
+.modal--readonly select.input { appearance: none; }

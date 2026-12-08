@@ -30,10 +30,10 @@ Env vars: `ZENBAN_DB` (default `zenban.db` at repo root), `ZENBAN_HOST`, `ZENBAN
   - `zenban/api.py`: thin REST layer under `/api`. The README documents the endpoints; keep it in sync.
 - **Frontend**: vanilla HTML/CSS/JS in `zenban/static/`, served by Flask (`/` → `index.html`). No framework, no build step, native HTML5 drag & drop.
   - `css/zenban.css`: all styles, with the design tokens as CSS variables in `:root`.
-  - Pages: `/` → `index.html` + `js/board.js`, `/backlog` → `backlog.html` + `js/backlog.js`. Each page duplicates the small static top bar.
+  - Pages: `/` → `index.html` + `js/board.js`, `/backlog` → `backlog.html` + `js/backlog.js`, `/archive` → `archive.html` + `js/archive.js`. Each page duplicates the small static top bar.
   - Shared scripts, all exposed on `window.Zenban`, loaded in this order:
     - `js/common.js`: `api()`, `moveCard()`, avatar, priority pill, inline SVG icons, date formatting.
-    - `js/card-modal.js`: the `<dialog>` card form, plus `openCreateCard()` / `openEditCard()`. Each page passes its own status and popup actions.
+    - `js/card-modal.js`: the `<dialog>` card form, plus `openCreateCard()` / `openEditCard()` (each page passes its own status and popup actions), `openViewCard()` (read-only, for archived cards) and `openConfirm()`, the custom confirmation popup.
     - `js/dnd.js`: `enableDragAndDrop()`, generic over `[data-status]` containers holding a `[data-cards]` list, used for both board cards and backlog rows.
   - Insert user data with `textContent` only, never `innerHTML` (XSS).
   - Fonts and icons are **self-hosted**, with no CDN, because the server runs on a LAN: Inter in `static/fonts/` with its OFL license, and icons as inline SVG. `tests/test_pages.py` checks that nothing is loaded from the internet.
@@ -49,7 +49,7 @@ Env vars: `ZENBAN_DB` (default `zenban.db` at repo root), `ZENBAN_HOST`, `ZENBAN
 - `updated_at` changes when a field value really changes or when the status changes. It does **not** change when reordering within the same status.
 - Create from the Board → `todo`. Create from the Backlog screen → `backlog`. New cards go to the end of their list.
 - Moves are free between `todo`, `in_progress` and `done`. Any board card can go back to `backlog`. Backlog has a "Send to To Do" button.
-- Archive from any status (the action lives in the edit popup). Restore → `done`. Delete is only allowed for archived cards, with a custom HTML confirmation modal (never `window.confirm`).
+- Archive from any status (the action lives in the edit popup). Archived cards are read-only: clicking one opens the card popup in view mode. Restore → `done`. Delete is only allowed for archived cards, with a custom HTML confirmation modal (never `window.confirm`).
 - Backlog and Archive are **list views** (Jira-like). Backlog rows are reorderable by drag & drop.
 
 ## UI / design (direction "B", chosen by the user)

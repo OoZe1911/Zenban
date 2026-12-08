@@ -9,6 +9,7 @@
 //     assignees: ["Alice", ...],         // optional: suggestions for Assignee
 //     actions: [{ label, icon, run }],   // optional: buttons on the footer's left
 //     onSubmit: async (values) => {...}, // throw to show an error in the popup
+//     readOnly: true,                    // optional: view only, a single Close button
 //   });
 //
 // `run` and `onSubmit` are async; the popup closes when they succeed and
@@ -30,6 +31,7 @@
 
   function openCardModal({
     heading, badge, submitLabel, card = {}, assignees = [], actions = [], onSubmit,
+    readOnly = false,
   }) {
     const opener = document.activeElement;
 
@@ -74,7 +76,7 @@
     assigneeInput.autocomplete = "off";
     assigneeInput.placeholder = "Anyone";
     assigneeInput.value = card.assignee || "";
-    if (assignees.length) {
+    if (assignees.length && !readOnly) {
       const list = el("datalist");
       list.id = "assignee-suggestions-" + ++datalistCounter;
       for (const name of assignees) {
@@ -122,15 +124,22 @@
       return [btn, action];
     });
     const footerEnd = el("div", "modal-footer-end");
-    const cancelBtn = el("button", "btn btn-secondary", "Cancel");
+    const cancelBtn = el("button", "btn btn-secondary", readOnly ? "Close" : "Cancel");
     cancelBtn.type = "button";
     const submitBtn = el("button", "btn btn-primary", submitLabel);
     submitBtn.type = "submit";
-    footerEnd.append(cancelBtn, submitBtn);
+    footerEnd.append(cancelBtn);
+    if (!readOnly) footerEnd.append(submitBtn);
     footer.append(footerStart, footerEnd);
     parts.push(footer);
 
     form.append(...parts);
+
+    if (readOnly) {
+      dialog.classList.add("modal--readonly");
+      for (const input of [titleInput, assigneeInput, descriptionInput]) input.readOnly = true;
+      prioritySelect.disabled = true;   // <select> has no readOnly
+    }
 
     const busyButtons = [submitBtn, ...actionButtons.map(([btn]) => btn)];
 
@@ -181,6 +190,7 @@
 
     form.addEventListener("submit", (event) => {
       event.preventDefault();
+      if (readOnly) return;
       const values = {
         title: titleInput.value.trim(),
         priority: prioritySelect.value,
@@ -198,7 +208,7 @@
 
     document.body.appendChild(dialog);
     dialog.showModal();
-    titleInput.focus();
+    (readOnly ? cancelBtn : titleInput).focus();
     return dialog;
   }
 
@@ -284,5 +294,88 @@
     });
   }
 
-  Object.assign(window.Zenban, { openCreateCard, openEditCard });
+  // View only (archived cards): fresh data, no changes possible.
+  async function openViewCard(cardId, { onError }) {
+    if (!canOpenPopup()) return;
+    opening = true;
+    let card;
+    try {
+      card = await api(`/cards/${cardId}`);
+    } catch (err) {
+      await onError(err);
+      return;
+    } finally {
+      opening = false;
+    }
+    openCardModal({ heading: card.key, badge: STATUS_LABELS[card.status], card, readOnly: true });
+  }
+
+  Object.assign(window.Zenban, { openCreateCard, openEditCard, openViewCard });
+})();
+
+// --- Confirmation popup ---------------------------------------------------------
+//
+//   Zenban.openConfirm({
+//     heading: "Delete ZEN-4?",
+//     message: "This card will be permanently deleted. This cannot be undone.",
+//     confirmLabel: "Delete",
+//     onConfirm: async () => {...},   // throw to show the error in the popup
+//   });
+//
+// A custom <dialog>, never window.confirm(). Cancel has the focus, so pressing
+// Enter by reflex doesn't delete anything.
+(function () {
+  const { el } = window.Zenban;
+
+  function openConfirm({ heading, message, confirmLabel, onConfirm }) {
+    if (document.querySelector("dialog[open]")) return;
+    const opener = document.activeElement;
+
+    const dialog = el("dialog", "modal modal--small");
+    dialog.setAttribute("role", "alertdialog");
+    dialog.setAttribute("aria-labelledby", "confirm-heading");
+    dialog.setAttribute("aria-describedby", "confirm-message");
+    const box = el("div", "modal-form");
+    const title = el("h2", "modal-heading", heading);
+    title.id = "confirm-heading";
+    const text = el("p", "modal-message", message);
+    text.id = "confirm-message";
+    const errorBox = el("p", "form-error");
+    errorBox.setAttribute("role", "alert");
+    errorBox.hidden = true;
+
+    const buttons = el("div", "modal-footer-end modal-footer-end--alone");
+    const cancelBtn = el("button", "btn btn-secondary", "Cancel");
+    cancelBtn.type = "button";
+    const confirmBtn = el("button", "btn btn-danger", confirmLabel);
+    confirmBtn.type = "button";
+    buttons.append(cancelBtn, confirmBtn);
+    box.append(title, text, errorBox, buttons);
+    dialog.appendChild(box);
+
+    dialog.addEventListener("close", () => {
+      dialog.remove();
+      if (opener && opener.isConnected && opener.focus) opener.focus();
+    });
+    cancelBtn.addEventListener("click", () => dialog.close());
+    confirmBtn.addEventListener("click", async () => {
+      confirmBtn.disabled = true;
+      errorBox.hidden = true;
+      try {
+        await onConfirm();
+        dialog.close();
+      } catch (err) {
+        errorBox.textContent = err.message;
+        errorBox.hidden = false;
+      } finally {
+        confirmBtn.disabled = false;
+      }
+    });
+
+    document.body.appendChild(dialog);
+    dialog.showModal();
+    cancelBtn.focus();
+  }
+
+  window.Zenban.openConfirm = openConfirm;
 })();

@@ -30,6 +30,10 @@ def create_app(test_config=None):
     def backlog():
         return app.send_static_file("backlog.html")
 
+    @app.get("/archive")
+    def archive():
+        return app.send_static_file("archive.html")
+
     @app.errorhandler(HTTPException)
     def _http_error(exc):
         # JSON errors for the API (unknown route, wrong method...), HTML elsewhere.
