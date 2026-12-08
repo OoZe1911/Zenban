@@ -25,6 +25,14 @@ python3 -m venv venv
 | `ZENBAN_PORT`  | `8000`                   | Listen port           |
 | `ZENBAN_DEBUG` | unset                    | `1` = Flask debug mode |
 
+## Reset the database
+
+Delete every card (asks for confirmation; keys restart at ZEN-1). The server can stay running:
+
+```bash
+./venv/bin/python tools/reset_db.py          # or --yes to skip the question
+```
+
 ## Tests
 
 ```bash

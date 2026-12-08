@@ -16,6 +16,7 @@ Guiding principle: **K.I.S.S.** Build small bricks one after the other, each one
 ./venv/bin/python -m pip install -r requirements-dev.txt   # dependencies
 ./venv/bin/python run.py                                    # dev server on http://127.0.0.1:8000
 ./venv/bin/python -m pytest                                 # tests (must stay green)
+./venv/bin/python tools/reset_db.py                         # delete all cards (asks first; --yes to skip)
 ```
 
 Env vars: `ZENBAN_DB` (default `zenban.db` at repo root), `ZENBAN_HOST`, `ZENBAN_PORT` (default 8000; avoid 5000, used by macOS AirPlay), `ZENBAN_DEBUG=1`.
