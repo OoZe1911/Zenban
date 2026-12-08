@@ -27,7 +27,11 @@ Env vars: `ZENBAN_DB` (default `zenban.db` at repo root), `ZENBAN_HOST`, `ZENBAN
   - `zenban/db.py`: SQLite (stdlib `sqlite3`), one connection per request, WAL mode, schema created at startup. Writes go through `transaction()` (`BEGIN IMMEDIATE`).
   - `zenban/cards.py`: all business rules and validation. Raises `ValidationError` (400), `NotFound` (404), `Conflict` (409).
   - `zenban/api.py`: thin REST layer under `/api`. The README documents the endpoints; keep it in sync.
-- **Frontend** (coming next): vanilla HTML/CSS/JS served by Flask, no framework, no build step, native HTML5 drag & drop. Fonts and icons are **self-hosted**, with no CDN (the server runs on a LAN).
+- **Frontend**: vanilla HTML/CSS/JS in `zenban/static/`, served by Flask (`/` → `index.html`). No framework, no build step, native HTML5 drag & drop.
+  - `css/zenban.css`: all styles, with the design tokens as CSS variables in `:root`.
+  - `js/common.js`: shared helpers exposed as `window.Zenban` (`api()`, avatar, priority pill, inline SVG icons). One file per page on top of it, e.g. `js/board.js`.
+  - Insert user data with `textContent` only, never `innerHTML` (XSS).
+  - Fonts and icons are **self-hosted**, with no CDN, because the server runs on a LAN: Inter in `static/fonts/` with its OFL license, and icons as inline SVG. `tests/test_pages.py` checks that nothing is loaded from the internet.
 - **Multi-user sync**: polling every 3–5 s; last write wins.
 - **Deployment target**: Red Hat server on a secured LAN with no login. Development happens on the user's Mac.
 - **Tests**: `tests/`, using the Flask test client and a temporary DB. The `fake_clock` fixture makes timestamps strictly increasing.

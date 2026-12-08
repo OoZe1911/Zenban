@@ -1,0 +1,95 @@
+// Shared helpers for every Zenban page. Exposed as window.Zenban.
+"use strict";
+
+(function () {
+  // Inline SVG icons (Lucide-style strokes). Constant markup only:
+  // user data is always inserted with textContent, never innerHTML.
+  const ICONS = {
+    high: '<path d="m17 11-5-5-5 5M17 18l-5-5-5 5"/>',
+    medium: '<path d="M5 9h14M5 15h14"/>',
+    low: '<path d="m6 9 6 6 6-6"/>',
+    description: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M5 20c1.5-3.5 4-5 7-5s5.5 1.5 7 5"/>',
+  };
+
+  const PRIORITY_LABELS = { low: "Low", medium: "Medium", high: "High" };
+
+  // Avatar colors: all keep white initials readable (contrast >= 4.5:1).
+  const AVATAR_COLORS = [
+    "#3B6FB6", "#A8520E", "#6B4FA0", "#1F7A6B",
+    "#B42318", "#5B6B1F", "#9C2F6E", "#44546A",
+  ];
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function icon(name, extraClass) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("class", "icon" + (extraClass ? " " + extraClass : ""));
+    svg.setAttribute("aria-hidden", "true");
+    svg.innerHTML = ICONS[name];
+    return svg;
+  }
+
+  function initials(name) {
+    const words = name.trim().split(/\s+/).filter(Boolean);
+    if (words.length === 0) return "";
+    if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+    return (words[0][0] + words[words.length - 1][0]).toUpperCase();
+  }
+
+  // Same name -> same color, for everyone, on every page.
+  function avatarColor(name) {
+    const key = name.trim().toLowerCase();
+    let hash = 0;
+    for (const ch of key) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
+    return AVATAR_COLORS[hash % AVATAR_COLORS.length];
+  }
+
+  function avatar(assignee) {
+    if (!assignee) {
+      const node = el("span", "avatar avatar--none");
+      node.title = "Unassigned";
+      node.appendChild(icon("user"));
+      return node;
+    }
+    const node = el("span", "avatar", initials(assignee));
+    node.title = assignee;
+    node.style.background = avatarColor(assignee);
+    return node;
+  }
+
+  function priorityPill(priority) {
+    const node = el("span", "priority priority--" + priority);
+    node.appendChild(icon(priority));
+    node.appendChild(document.createTextNode(PRIORITY_LABELS[priority]));
+    return node;
+  }
+
+  async function api(path, options = {}) {
+    const response = await fetch("/api" + path, {
+      headers: { "Content-Type": "application/json" },
+      ...options,
+    });
+    if (response.status === 204) return null;
+    const body = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error((body && body.error) || "Request failed (" + response.status + ")");
+    }
+    return body;
+  }
+
+  function showError(message) {
+    const banner = document.getElementById("error-banner");
+    if (!banner) return;
+    banner.textContent = message;
+    banner.hidden = !message;
+  }
+
+  window.Zenban = { el, icon, avatar, priorityPill, api, showError, initials, avatarColor };
+})();

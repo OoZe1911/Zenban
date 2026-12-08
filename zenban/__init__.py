@@ -22,6 +22,10 @@ def create_app(test_config=None):
     db.init_app(app)
     app.register_blueprint(api.bp)
 
+    @app.get("/")
+    def board():
+        return app.send_static_file("index.html")
+
     @app.errorhandler(HTTPException)
     def _http_error(exc):
         # JSON errors for the API (unknown route, wrong method...), HTML elsewhere.

@@ -1,0 +1,23 @@
+def test_board_page_is_served(client):
+    resp = client.get("/")
+    assert resp.status_code == 200
+    assert resp.mimetype == "text/html"
+    html = resp.get_data(as_text=True)
+    assert "To Do" in html and "In Progress" in html and "Done" in html
+
+
+def test_assets_are_self_hosted(client):
+    for path in ("/static/css/zenban.css", "/static/js/common.js",
+                 "/static/js/board.js", "/static/fonts/InterVariable.woff2",
+                 "/static/favicon.svg"):
+        resp = client.get(path)
+        assert resp.status_code == 200, path
+        resp.close()
+
+
+def test_page_loads_nothing_from_the_internet(client):
+    html = client.get("/").get_data(as_text=True)
+    css = client.get("/static/css/zenban.css").get_data(as_text=True)
+    for text in (html, css):
+        assert "http://" not in text.replace("http://www.w3.org", "")
+        assert "https://" not in text
