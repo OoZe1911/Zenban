@@ -26,6 +26,10 @@ def create_app(test_config=None):
     def board():
         return app.send_static_file("index.html")
 
+    @app.get("/backlog")
+    def backlog():
+        return app.send_static_file("backlog.html")
+
     @app.errorhandler(HTTPException)
     def _http_error(exc):
         # JSON errors for the API (unknown route, wrong method...), HTML elsewhere.

@@ -30,10 +30,14 @@ Env vars: `ZENBAN_DB` (default `zenban.db` at repo root), `ZENBAN_HOST`, `ZENBAN
   - `zenban/api.py`: thin REST layer under `/api`. The README documents the endpoints; keep it in sync.
 - **Frontend**: vanilla HTML/CSS/JS in `zenban/static/`, served by Flask (`/` → `index.html`). No framework, no build step, native HTML5 drag & drop.
   - `css/zenban.css`: all styles, with the design tokens as CSS variables in `:root`.
-  - `js/common.js`: shared helpers exposed as `window.Zenban` (`api()`, avatar, priority pill, inline SVG icons). One file per page on top of it, e.g. `js/board.js`.
+  - Pages: `/` → `index.html` + `js/board.js`, `/backlog` → `backlog.html` + `js/backlog.js`. Each page duplicates the small static top bar.
+  - Shared scripts, all exposed on `window.Zenban`, loaded in this order:
+    - `js/common.js`: `api()`, `moveCard()`, avatar, priority pill, inline SVG icons, date formatting.
+    - `js/card-modal.js`: the `<dialog>` card form, plus `openCreateCard()` / `openEditCard()`. Each page passes its own status and popup actions.
+    - `js/dnd.js`: `enableDragAndDrop()`, generic over `[data-status]` containers holding a `[data-cards]` list, used for both board cards and backlog rows.
   - Insert user data with `textContent` only, never `innerHTML` (XSS).
   - Fonts and icons are **self-hosted**, with no CDN, because the server runs on a LAN: Inter in `static/fonts/` with its OFL license, and icons as inline SVG. `tests/test_pages.py` checks that nothing is loaded from the internet.
-- **Multi-user sync**: polling every 3–5 s; last write wins. The polling refresh must not re-render the board while a drag (`drag` in `board.js`) or a popup is in progress.
+- **Multi-user sync**: polling every 3–5 s; last write wins. The polling refresh must not re-render the board while a drag (`Zenban.isDragging()`) or a popup is in progress.
 - **Deployment target**: Red Hat server on a secured LAN with no login. Development happens on the user's Mac.
 - **Tests**: `tests/`, using the Flask test client and a temporary DB. The `fake_clock` fixture makes timestamps strictly increasing.
 

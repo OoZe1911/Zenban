@@ -13,6 +13,8 @@
     close: '<path d="M6 6l12 12M18 6 6 18"/>',
     archive: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10h14V9M10 13h4"/>',
     backlog: '<path d="M19 12H5M11 18l-6-6 6-6"/>',
+    toTodo: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    grip: '<circle cx="9" cy="6" r="0.8"/><circle cx="15" cy="6" r="0.8"/><circle cx="9" cy="12" r="0.8"/><circle cx="15" cy="12" r="0.8"/><circle cx="9" cy="18" r="0.8"/><circle cx="15" cy="18" r="0.8"/>',
   };
 
   const PRIORITY_LABELS = { low: "Low", medium: "Medium", high: "High" };
@@ -26,6 +28,9 @@
   function formatDate(iso) {
     const date = new Date(iso);
     return DATE_FORMAT.format(date) + " · " + TIME_FORMAT.format(date);
+  }
+  function formatDay(iso) {
+    return DATE_FORMAT.format(new Date(iso));
   }
 
   // Avatar colors: all keep white initials readable (contrast >= 4.5:1).
@@ -105,6 +110,21 @@
     banner.hidden = !message;
   }
 
+  // Move a card to a status; no position = end of the list.
+  function moveCard(cardId, status, position) {
+    const body = position === undefined ? { status } : { status, position };
+    return api(`/cards/${cardId}/move`, { method: "POST", body: JSON.stringify(body) });
+  }
+
+  // Scroll to a card or row and flash it briefly.
+  function highlight(cardId) {
+    const node = document.querySelector(`[data-id="${cardId}"]`);
+    if (!node) return;
+    node.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    node.classList.add("is-new");
+    node.addEventListener("animationend", () => node.classList.remove("is-new"), { once: true });
+  }
+
   // Every assignee already used on any card (case-insensitive, sorted),
   // suggested in the popup so the team writes names the same way.
   async function knownAssignees() {
@@ -118,6 +138,6 @@
 
   window.Zenban = {
     el, icon, avatar, priorityPill, api, showError, initials, avatarColor, knownAssignees,
-    formatDate, STATUS_LABELS,
+    formatDate, formatDay, STATUS_LABELS, moveCard, highlight,
   };
 })();

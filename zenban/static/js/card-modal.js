@@ -204,3 +204,85 @@
 
   window.Zenban.openCardModal = openCardModal;
 })();
+
+// --- Create / edit flows, shared by the pages ---------------------------------
+//
+//   Zenban.openCreateCard({ status: "todo", onCreated: async (card) => {...} });
+//   Zenban.openEditCard(cardId, {
+//     actions: [{ label: "Archive", icon: "archive", status: "archived" }],
+//     onChanged: async () => {...},     // after save or move: reload the page data
+//     onError: async (err) => {...},    // the card could not be loaded
+//   });
+(function () {
+  const { api, moveCard, knownAssignees, openCardModal, STATUS_LABELS } = window.Zenban;
+  let opening = false;
+
+  // Ignore double clicks, and clicks while a popup is already open.
+  function canOpenPopup() {
+    return !opening && !document.querySelector("dialog[open]");
+  }
+
+  // Suggestions are a nice-to-have: the popup works without them.
+  function assigneeSuggestions() {
+    return knownAssignees().catch(() => []);
+  }
+
+  async function openCreateCard({ status, onCreated }) {
+    if (!canOpenPopup()) return;
+    opening = true;
+    let assignees;
+    try {
+      assignees = await assigneeSuggestions();
+    } finally {
+      opening = false;
+    }
+    openCardModal({
+      heading: "Create card",
+      submitLabel: "Create",
+      assignees,
+      onSubmit: async (values) => {
+        const card = await api("/cards", {
+          method: "POST",
+          body: JSON.stringify({ ...values, status }),
+        });
+        await onCreated(card);
+      },
+    });
+  }
+
+  async function openEditCard(cardId, { actions = [], onChanged, onError }) {
+    if (!canOpenPopup()) return;
+    opening = true;
+    let card, assignees;
+    try {
+      // Always fetch the card: someone else may have changed it since the last refresh.
+      [card, assignees] = await Promise.all([api(`/cards/${cardId}`), assigneeSuggestions()]);
+    } catch (err) {
+      await onError(err);
+      return;
+    } finally {
+      opening = false;
+    }
+    openCardModal({
+      heading: card.key,
+      badge: STATUS_LABELS[card.status],
+      submitLabel: "Save",
+      card,
+      assignees,
+      actions: actions.map(({ label, icon, status }) => ({
+        label,
+        icon,
+        run: async () => {
+          await moveCard(card.id, status);
+          await onChanged();
+        },
+      })),
+      onSubmit: async (values) => {
+        await api(`/cards/${card.id}`, { method: "PATCH", body: JSON.stringify(values) });
+        await onChanged();
+      },
+    });
+  }
+
+  Object.assign(window.Zenban, { openCreateCard, openEditCard });
+})();
