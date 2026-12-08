@@ -1,14 +1,16 @@
-// Board page: the To Do / In Progress / Done columns, card creation and drag & drop.
+// Board page: the To Do / In Progress / Done columns, create / edit popups and drag & drop.
 "use strict";
 
 (function () {
-  const { el, icon, avatar, priorityPill, api, showError } = window.Zenban;
+  const { el, icon, avatar, priorityPill, api, showError, STATUS_LABELS } = window.Zenban;
   const BOARD_STATUSES = ["todo", "in_progress", "done"];
 
   function renderCard(card) {
     const node = el("article", "card");
     node.dataset.id = card.id;
     node.draggable = true;
+    node.tabIndex = 0;   // reachable with Tab, Enter opens it
+    node.setAttribute("aria-label", `${card.key}: ${card.title}`);
 
     node.appendChild(el("span", "card-key", card.key));
     node.appendChild(el("span", "card-title", card.title));
@@ -63,17 +65,26 @@
     node.addEventListener("animationend", () => node.classList.remove("is-new"), { once: true });
   }
 
+  // --- Popups ---------------------------------------------------------------
+
   let opening = false;
 
+  // Ignore double clicks, and clicks while a popup is already open.
+  function canOpenPopup() {
+    return !opening && !document.querySelector("dialog[open]");
+  }
+
+  // Suggestions are a nice-to-have: the popup works without them.
+  function assigneeSuggestions() {
+    return Zenban.knownAssignees().catch(() => []);
+  }
+
   async function openCreate() {
-    // Ignore double clicks, and clicks while a popup is already open.
-    if (opening || document.querySelector("dialog[open]")) return;
+    if (!canOpenPopup()) return;
     opening = true;
-    let assignees = [];
+    let assignees;
     try {
-      assignees = await Zenban.knownAssignees();
-    } catch (err) {
-      // Suggestions are a nice-to-have: the popup works without them.
+      assignees = await assigneeSuggestions();
     } finally {
       opening = false;
     }
@@ -90,6 +101,47 @@
         highlightCard(card.id);
       },
     });
+  }
+
+  async function moveCard(cardId, status) {
+    await api(`/cards/${cardId}/move`, { method: "POST", body: JSON.stringify({ status }) });
+    await loadBoard();
+  }
+
+  async function openEdit(cardId) {
+    if (!canOpenPopup()) return;
+    opening = true;
+    let card, assignees;
+    try {
+      // Always fetch the card: someone else may have changed it since the last refresh.
+      [card, assignees] = await Promise.all([api(`/cards/${cardId}`), assigneeSuggestions()]);
+    } catch (err) {
+      await loadBoard();
+      showError("Can't open the card: " + err.message);
+      return;
+    } finally {
+      opening = false;
+    }
+    Zenban.openCardModal({
+      heading: card.key,
+      badge: STATUS_LABELS[card.status],
+      submitLabel: "Save",
+      card,
+      assignees,
+      actions: [
+        { label: "Archive", icon: "archive", run: () => moveCard(card.id, "archived") },
+        { label: "Move to Backlog", icon: "backlog", run: () => moveCard(card.id, "backlog") },
+      ],
+      onSubmit: async (values) => {
+        await api(`/cards/${card.id}`, { method: "PATCH", body: JSON.stringify(values) });
+        await loadBoard();
+      },
+    });
+  }
+
+  function cardFromEvent(event) {
+    const node = event.target.closest(".card");
+    return node && !node.classList.contains("is-dragging") ? node : null;
   }
 
   // --- Drag & drop (native HTML5) -----------------------------------------
@@ -225,6 +277,19 @@
 
   // Fires after a drop, or when the drag is cancelled (Escape, dropped outside).
   board.addEventListener("dragend", endDrag);
+
+  // A click after a drag is not fired by browsers, so this is a real click.
+  board.addEventListener("click", (event) => {
+    const node = cardFromEvent(event);
+    if (node) openEdit(Number(node.dataset.id));
+  });
+  board.addEventListener("keydown", (event) => {
+    const node = cardFromEvent(event);
+    if (node && event.target === node && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      openEdit(Number(node.dataset.id));
+    }
+  });
 
   document.getElementById("create-btn").addEventListener("click", openCreate);
   loadBoard();

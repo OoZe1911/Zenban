@@ -409,3 +409,29 @@ body {
 
 /* Hide "No cards" while a card is hovering over the empty column. */
 .column-cards:has(.drop-placeholder) .column-empty { display: none; }
+
+/* --- Edit popup --------------------------------------------------------- */
+
+.card:focus-visible { outline: 3px solid #F2B33D; outline-offset: 2px; }
+
+.modal-title-group { display: flex; align-items: center; gap: 10px; }
+.modal-badge {
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: var(--column-bg);
+  color: #44546A;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.modal-dates { display: flex; gap: 24px; font-size: 12px; color: var(--text-muted); }
+.modal-dates strong { color: var(--text); font-weight: 600; }
+
+.modal-footer-start { display: flex; gap: 4px; }
+
+.btn-ghost {
+  padding: 0 12px;
+  background: transparent;
+  color: var(--text-muted);
+}
+.btn-ghost:not(:disabled):hover { background: #F1F3F6; color: var(--text); }

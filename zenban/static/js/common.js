@@ -11,9 +11,22 @@
     description: '<path d="M4 6h16M4 12h16M4 18h10"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M5 20c1.5-3.5 4-5 7-5s5.5 1.5 7 5"/>',
     close: '<path d="M6 6l12 12M18 6 6 18"/>',
+    archive: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10h14V9M10 13h4"/>',
+    backlog: '<path d="M19 12H5M11 18l-6-6 6-6"/>',
   };
 
   const PRIORITY_LABELS = { low: "Low", medium: "Medium", high: "High" };
+  const STATUS_LABELS = {
+    backlog: "Backlog", todo: "To Do", in_progress: "In Progress", done: "Done", archived: "Archived",
+  };
+
+  // "2026-12-08T09:15:00Z" -> "Dec 8, 2026 · 10:15" (in the viewer's local time)
+  const DATE_FORMAT = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const TIME_FORMAT = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
+  function formatDate(iso) {
+    const date = new Date(iso);
+    return DATE_FORMAT.format(date) + " · " + TIME_FORMAT.format(date);
+  }
 
   // Avatar colors: all keep white initials readable (contrast >= 4.5:1).
   const AVATAR_COLORS = [
@@ -105,5 +118,6 @@
 
   window.Zenban = {
     el, icon, avatar, priorityPill, api, showError, initials, avatarColor, knownAssignees,
+    formatDate, STATUS_LABELS,
   };
 })();

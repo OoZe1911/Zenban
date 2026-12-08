@@ -1,16 +1,22 @@
 // Card popup (native <dialog>), shared by every page that creates or edits cards.
 //
 //   Zenban.openCardModal({
-//     heading: "Create card",
+//     heading: "Create card",            // or the card key when editing
+//     badge: "In Progress",              // optional pill next to the heading
 //     submitLabel: "Create",
-//     card: {...},                 // optional: initial values (edit)
-//     assignees: ["Alice", ...],   // optional: suggestions for the Assignee field
-//     onSubmit: async (values) => {...},  // throw to show an error in the popup
+//     card: {...},                       // optional: initial values (edit), and
+//                                        //   created_at / updated_at shown read-only
+//     assignees: ["Alice", ...],         // optional: suggestions for Assignee
+//     actions: [{ label, icon, run }],   // optional: buttons on the footer's left
+//     onSubmit: async (values) => {...}, // throw to show an error in the popup
 //   });
+//
+// `run` and `onSubmit` are async; the popup closes when they succeed and
+// shows the error message when they throw.
 "use strict";
 
 (function () {
-  const { el, icon } = window.Zenban;
+  const { el, icon, formatDate } = window.Zenban;
 
   const PRIORITIES = [["low", "Low"], ["medium", "Medium"], ["high", "High"]];
   let datalistCounter = 0;
@@ -22,7 +28,9 @@
     return label;
   }
 
-  function openCardModal({ heading, submitLabel, card = {}, assignees = [], onSubmit }) {
+  function openCardModal({
+    heading, badge, submitLabel, card = {}, assignees = [], actions = [], onSubmit,
+  }) {
     const opener = document.activeElement;
 
     const dialog = el("dialog", "modal");
@@ -33,13 +41,16 @@
 
     // Header
     const header = el("div", "modal-header");
+    const titleGroup = el("div", "modal-title-group");
     const title = el("h2", "modal-heading", heading);
     title.id = "modal-heading";
+    titleGroup.appendChild(title);
+    if (badge) titleGroup.appendChild(el("span", "modal-badge", badge));
     const closeBtn = el("button", "icon-btn");
     closeBtn.type = "button";
     closeBtn.setAttribute("aria-label", "Close");
     closeBtn.appendChild(icon("close"));
-    header.append(title, closeBtn);
+    header.append(titleGroup, closeBtn);
 
     // Fields
     const titleInput = el("input", "input input--title");
@@ -82,22 +93,46 @@
     const row = el("div", "field-row");
     row.append(field("Priority", prioritySelect), field("Assignee", assigneeInput));
 
+    const parts = [header, field("Title", titleInput), row, field("Description", descriptionInput)];
+
+    if (card.created_at) {
+      const dates = el("div", "modal-dates");
+      for (const [label, value] of [["Created", card.created_at], ["Last modified", card.updated_at]]) {
+        const item = el("span", null, label + " ");
+        item.appendChild(el("strong", null, formatDate(value)));
+        dates.appendChild(item);
+      }
+      parts.push(dates);
+    }
+
     const errorBox = el("p", "form-error");
     errorBox.setAttribute("role", "alert");
     errorBox.hidden = true;
+    parts.push(errorBox);
 
-    // Footer
+    // Footer: secondary actions on the left, Cancel / submit on the right.
     const footer = el("div", "modal-footer");
+    const footerStart = el("div", "modal-footer-start");
+    const actionButtons = actions.map((action) => {
+      const btn = el("button", "btn btn-ghost");
+      btn.type = "button";
+      if (action.icon) btn.appendChild(icon(action.icon));
+      btn.appendChild(document.createTextNode(action.label));
+      footerStart.appendChild(btn);
+      return [btn, action];
+    });
     const footerEnd = el("div", "modal-footer-end");
     const cancelBtn = el("button", "btn btn-secondary", "Cancel");
     cancelBtn.type = "button";
     const submitBtn = el("button", "btn btn-primary", submitLabel);
     submitBtn.type = "submit";
     footerEnd.append(cancelBtn, submitBtn);
-    footer.append(el("div"), footerEnd);   // left side reserved for "Archive" (edit)
+    footer.append(footerStart, footerEnd);
+    parts.push(footer);
 
-    form.append(header, field("Title", titleInput), row,
-                field("Description", descriptionInput), errorBox, footer);
+    form.append(...parts);
+
+    const busyButtons = [submitBtn, ...actionButtons.map(([btn]) => btn)];
 
     function showFormError(message) {
       errorBox.textContent = message;
@@ -108,9 +143,23 @@
       dialog.close();
     }
 
+    // Run an async task with every button disabled; close on success.
+    async function runBusy(task) {
+      showFormError("");
+      busyButtons.forEach((btn) => { btn.disabled = true; });
+      try {
+        await task();
+        close();
+      } catch (err) {
+        showFormError(err.message);
+      } finally {
+        busyButtons.forEach((btn) => { btn.disabled = false; });
+      }
+    }
+
     dialog.addEventListener("close", () => {
       dialog.remove();
-      if (opener && opener.focus) opener.focus();
+      if (opener && opener.isConnected && opener.focus) opener.focus();
     });
     closeBtn.addEventListener("click", close);
     cancelBtn.addEventListener("click", close);
@@ -118,6 +167,9 @@
       titleInput.classList.remove("is-invalid");
       showFormError("");
     });
+    for (const [btn, action] of actionButtons) {
+      btn.addEventListener("click", () => runBusy(action.run));
+    }
 
     // Cmd/Ctrl + Enter submits from anywhere, including the description.
     form.addEventListener("keydown", (event) => {
@@ -127,7 +179,7 @@
       }
     });
 
-    form.addEventListener("submit", async (event) => {
+    form.addEventListener("submit", (event) => {
       event.preventDefault();
       const values = {
         title: titleInput.value.trim(),
@@ -141,16 +193,7 @@
         titleInput.focus();
         return;
       }
-      showFormError("");
-      submitBtn.disabled = true;
-      try {
-        await onSubmit(values);
-        close();
-      } catch (err) {
-        showFormError(err.message);
-      } finally {
-        submitBtn.disabled = false;
-      }
+      runBusy(() => onSubmit(values));
     });
 
     document.body.appendChild(dialog);
