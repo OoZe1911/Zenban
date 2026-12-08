@@ -10,6 +10,7 @@
     low: '<path d="m6 9 6 6 6-6"/>',
     description: '<path d="M4 6h16M4 12h16M4 18h10"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M5 20c1.5-3.5 4-5 7-5s5.5 1.5 7 5"/>',
+    close: '<path d="M6 6l12 12M18 6 6 18"/>',
   };
 
   const PRIORITY_LABELS = { low: "Low", medium: "Medium", high: "High" };
@@ -91,5 +92,18 @@
     banner.hidden = !message;
   }
 
-  window.Zenban = { el, icon, avatar, priorityPill, api, showError, initials, avatarColor };
+  // Every assignee already used on any card (case-insensitive, sorted),
+  // suggested in the popup so the team writes names the same way.
+  async function knownAssignees() {
+    const cards = await api("/cards");
+    const byKey = new Map();
+    for (const { assignee } of cards) {
+      if (assignee && !byKey.has(assignee.toLowerCase())) byKey.set(assignee.toLowerCase(), assignee);
+    }
+    return [...byKey.values()].sort((a, b) => a.localeCompare(b));
+  }
+
+  window.Zenban = {
+    el, icon, avatar, priorityPill, api, showError, initials, avatarColor, knownAssignees,
+  };
 })();

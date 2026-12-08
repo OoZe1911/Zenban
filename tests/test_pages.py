@@ -8,7 +8,8 @@ def test_board_page_is_served(client):
 
 def test_assets_are_self_hosted(client):
     for path in ("/static/css/zenban.css", "/static/js/common.js",
-                 "/static/js/board.js", "/static/fonts/InterVariable.woff2",
+                 "/static/js/board.js", "/static/js/card-modal.js",
+                 "/static/fonts/InterVariable.woff2",
                  "/static/favicon.svg"):
         resp = client.get(path)
         assert resp.status_code == 200, path

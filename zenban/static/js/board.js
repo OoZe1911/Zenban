@@ -54,5 +54,43 @@
     }
   }
 
+  function highlightCard(cardId) {
+    const node = document.querySelector(`.card[data-id="${cardId}"]`);
+    if (!node) return;
+    node.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    node.classList.add("is-new");
+    node.addEventListener("animationend", () => node.classList.remove("is-new"), { once: true });
+  }
+
+  let opening = false;
+
+  async function openCreate() {
+    // Ignore double clicks, and clicks while a popup is already open.
+    if (opening || document.querySelector("dialog[open]")) return;
+    opening = true;
+    let assignees = [];
+    try {
+      assignees = await Zenban.knownAssignees();
+    } catch (err) {
+      // Suggestions are a nice-to-have: the popup works without them.
+    } finally {
+      opening = false;
+    }
+    Zenban.openCardModal({
+      heading: "Create card",
+      submitLabel: "Create",
+      assignees,
+      onSubmit: async (values) => {
+        const card = await api("/cards", {
+          method: "POST",
+          body: JSON.stringify({ ...values, status: "todo" }),
+        });
+        await loadBoard();
+        highlightCard(card.id);
+      },
+    });
+  }
+
+  document.getElementById("create-btn").addEventListener("click", openCreate);
   loadBoard();
 })();
