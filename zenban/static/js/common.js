@@ -16,6 +16,10 @@
     toTodo: '<path d="M5 12h14M13 6l6 6-6 6"/>',
     restore: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
     trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    warning: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+    chevronLeft: '<path d="m15 18-6-6 6-6"/>',
+    chevronRight: '<path d="m9 18 6-6-6-6"/>',
     grip: '<circle cx="9" cy="6" r="0.8"/><circle cx="15" cy="6" r="0.8"/><circle cx="9" cy="12" r="0.8"/><circle cx="15" cy="12" r="0.8"/><circle cx="9" cy="18" r="0.8"/><circle cx="15" cy="18" r="0.8"/>',
   };
 
@@ -33,6 +37,39 @@
   }
   function formatDay(iso) {
     return DATE_FORMAT.format(new Date(iso));
+  }
+
+  // --- Due dates: a day "YYYY-MM-DD", compared with today in the viewer's time zone.
+
+  function todayISO() {
+    const now = new Date();
+    return [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+      .map((n, i) => String(n).padStart(i ? 2 : 4, "0")).join("-");
+  }
+
+  function dayNumber(iso) {
+    const [y, m, d] = iso.split("-").map(Number);
+    return Date.UTC(y, m - 1, d) / 86400000;
+  }
+
+  // "2026-12-24" -> "Dec 24", or "Dec 24, 2027" outside the current year (or always with withYear).
+  const DUE_FORMAT = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const DUE_FORMAT_YEAR = new Intl.DateTimeFormat("en-US", {
+    month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
+  });
+  function formatDueDate(iso, { withYear = false } = {}) {
+    const date = new Date(dayNumber(iso) * 86400000);
+    const sameYear = iso.slice(0, 4) === todayISO().slice(0, 4);
+    return (withYear || !sameYear ? DUE_FORMAT_YEAR : DUE_FORMAT).format(date);
+  }
+
+  const DUE_SOON_DAYS = 4;   // fewer days left than this: orange warning
+
+  // "overdue" once the day has passed, "soon" when fewer than 4 days are left, else "ok".
+  function dueLevel(iso) {
+    const days = dayNumber(iso) - dayNumber(todayISO());
+    if (days < 0) return "overdue";
+    return days < DUE_SOON_DAYS ? "soon" : "ok";
   }
 
   // Avatar colors: all keep white initials readable (contrast >= 4.5:1).
@@ -169,7 +206,8 @@
     return async function load({ onlyIfChanged = false } = {}) {
       try {
         const data = await fetchData();
-        const signature = JSON.stringify(data);
+        // Today's date is part of it, so due-date warnings update after midnight.
+        const signature = todayISO() + JSON.stringify(data);
         if (!(onlyIfChanged && signature === lastSignature)) {
           const focused = document.activeElement;
           const focusedId = focused && focused.matches("[data-id]") ? focused.dataset.id : null;
@@ -213,6 +251,6 @@
 
   window.Zenban = {
     el, icon, avatar, priorityPill, api, showError, initials, avatarColor, knownAssignees,
-    formatDate, formatDay, STATUS_LABELS, moveCard, highlight, makeLoader, startPolling,
+    formatDate, formatDay, todayISO, formatDueDate, dueLevel, STATUS_LABELS, moveCard, highlight, makeLoader, startPolling,
   };
 })();

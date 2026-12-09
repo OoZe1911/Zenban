@@ -1,6 +1,7 @@
 """Card business rules. Every function takes an open SQLite connection."""
 
-from datetime import datetime, timezone
+import re
+from datetime import date, datetime, timezone
 
 from .db import transaction
 
@@ -8,7 +9,7 @@ KEY_PREFIX = "ZEN"
 STATUSES = ("backlog", "todo", "in_progress", "done", "archived")
 CREATE_STATUSES = ("todo", "backlog")
 PRIORITIES = ("low", "medium", "high")
-EDITABLE_FIELDS = ("title", "description", "priority", "assignee")
+EDITABLE_FIELDS = ("title", "description", "priority", "assignee", "due_date")
 
 MAX_TITLE = 200
 MAX_ASSIGNEE = 100
@@ -39,6 +40,7 @@ def _to_dict(row):
         "description": row["description"],
         "priority": row["priority"],
         "assignee": row["assignee"],
+        "due_date": row["due_date"],
         "status": row["status"],
         "position": row["position"],
         "created_at": row["created_at"],
@@ -70,6 +72,20 @@ def _priority(data):
     return value
 
 
+def _due_date(data):
+    """Optional day as "YYYY-MM-DD"; null or "" means no due date."""
+    value = data.get("due_date")
+    if value is None or value == "":
+        return None
+    if isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        try:
+            date.fromisoformat(value)
+            return value
+        except ValueError:
+            pass
+    raise ValidationError("'due_date' must be a date as YYYY-MM-DD, or null")
+
+
 def _status(value, allowed=STATUSES):
     if value not in allowed:
         raise ValidationError(f"'status' must be one of: {', '.join(allowed)}")
@@ -82,6 +98,7 @@ def _clean_fields(data, fields):
         "description": lambda d: _text(d, "description", MAX_DESCRIPTION, strip=False),
         "priority": _priority,
         "assignee": lambda d: _text(d, "assignee", MAX_ASSIGNEE),
+        "due_date": _due_date,
     }
     return {f: cleaners[f](data) for f in fields}
 
@@ -137,10 +154,11 @@ def create_card(conn, data):
             "SELECT COALESCE(MAX(position) + 1, 0) FROM card WHERE status = ?",
             (status,)).fetchone()[0]
         cur = conn.execute(
-            "INSERT INTO card (title, description, priority, assignee, status,"
-            " position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO card (title, description, priority, assignee, due_date,"
+            " status, position, created_at, updated_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (fields["title"], fields["description"], fields["priority"],
-             fields["assignee"], status, position, now, now))
+             fields["assignee"], fields["due_date"], status, position, now, now))
         card_id = cur.lastrowid
     return get_card(conn, card_id)
 

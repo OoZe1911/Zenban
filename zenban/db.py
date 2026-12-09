@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS card (
     priority    TEXT    NOT NULL DEFAULT 'low'
                 CHECK (priority IN ('low', 'medium', 'high')),
     assignee    TEXT    NOT NULL DEFAULT '',
+    due_date    TEXT,                               -- optional, YYYY-MM-DD (a day, no time)
     status      TEXT    NOT NULL
                 CHECK (status IN ('backlog', 'todo', 'in_progress', 'done', 'archived')),
     position    INTEGER NOT NULL,                   -- order inside its status, 0-based
@@ -54,12 +55,20 @@ def transaction(conn):
     conn.execute("COMMIT")
 
 
+def _migrate(conn):
+    """Bring a database created by an older Zenban up to date. Safe to rerun."""
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(card)")}
+    if "due_date" not in columns:   # added after the first release
+        conn.execute("ALTER TABLE card ADD COLUMN due_date TEXT")
+
+
 def init_db(path):
     conn = connect(path)
     try:
         # WAL lets the polling readers work while someone is writing.
         conn.execute("PRAGMA journal_mode=WAL")
         conn.executescript(SCHEMA)
+        _migrate(conn)
     finally:
         conn.close()
 

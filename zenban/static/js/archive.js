@@ -40,7 +40,6 @@
     remove.type = "button";
     remove.dataset.action = "delete";
     remove.setAttribute("aria-label", `Delete ${card.key}`);
-    remove.title = "Delete";
     remove.appendChild(icon("trash"));
     actions.append(restore, remove);
     row.appendChild(actions);

@@ -35,6 +35,7 @@ Env vars: `ZENBAN_DB` (default `zenban.db` at repo root), `ZENBAN_HOST`, `ZENBAN
   - Pages: `/` → `index.html` + `js/board.js`, `/backlog` → `backlog.html` + `js/backlog.js`, `/archive` → `archive.html` + `js/archive.js`. Each page duplicates the small static top bar.
   - Shared scripts, all exposed on `window.Zenban`, loaded in this order:
     - `js/common.js`: `api()`, `moveCard()`, `makeLoader()`, `startPolling()`, error banner, avatar, priority pill, inline SVG icons, date formatting.
+    - `js/date-picker.js`: `datePicker()`, the small calendar for the due date (custom, so it stays in English; `<input type="date">` follows the browser's language).
     - `js/card-modal.js`: the `<dialog>` card form, plus `openCreateCard()` / `openEditCard()` (each page passes its own status and popup actions), `openViewCard()` (read-only, for archived cards) and `openConfirm()`, the custom confirmation popup.
     - `js/filters.js`: search (key or title, contains, case- and accent-insensitive) and assignee filters on every page, saved in `localStorage`. Filtering only hides items (`.is-filtered-out`), so drag & drop positions stay correct in the full list.
     - `js/dnd.js`: `enableDragAndDrop()`, generic over `[data-status]` containers holding a `[data-cards]` list, used for both board cards and backlog rows.
@@ -52,7 +53,9 @@ Env vars: `ZENBAN_DB` (default `zenban.db` at repo root), `ZENBAN_HOST`, `ZENBAN
 
 - One `card` table. A card has a single `status` (`backlog`, `todo`, `in_progress`, `done` or `archived`) and a 0-based `position` inside that status. Positions are always renumbered without gaps.
 - Key `ZEN-<id>`: `id` is `AUTOINCREMENT` and never reused.
-- Fields: `title` (required), `priority` `low|medium|high` (default `low`), `assignee` (free text, no user accounts), `description` (large free text), `created_at`, `updated_at` (UTC ISO 8601).
+- Fields: `title` (required), `priority` `low|medium|high` (default `low`), `assignee` (free text, no user accounts), `due_date` (optional day `YYYY-MM-DD`, no time), `description` (large free text), `created_at`, `updated_at` (UTC ISO 8601).
+- Schema changes on an existing table go in `db._migrate()` (e.g. `ALTER TABLE ... ADD COLUMN`), so a deployed `zenban.db` is upgraded at startup without losing cards.
+- Due date on board cards, next to the priority: calendar icon normally; orange warning icon when fewer than 4 days are left (today included); red warning icon once the day has passed. Done cards never show a warning. Compared with today in the viewer's time zone.
 - `updated_at` changes when a field value really changes or when the status changes. It does **not** change when reordering within the same status.
 - Create from the Board → `todo`. Create from the Backlog screen → `backlog`. New cards go to the end of their list.
 - Moves are free between `todo`, `in_progress` and `done`. Any board card can go back to `backlog`. Backlog has a "Send to To Do" button.

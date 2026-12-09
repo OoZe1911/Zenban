@@ -9,6 +9,8 @@
 //     assignees: ["Alice", ...],         // optional: suggestions for Assignee
 //     actions: [{ label, icon, run }],   // optional: buttons on the footer's left
 //     onSubmit: async (values) => {...}, // throw to show an error in the popup
+//                                        //   values: title, priority, assignee,
+//                                        //   due_date ("YYYY-MM-DD" or null), description
 //     readOnly: true,                    // optional: view only, a single Close button
 //   });
 //
@@ -17,7 +19,7 @@
 "use strict";
 
 (function () {
-  const { el, icon, formatDate } = window.Zenban;
+  const { el, icon, formatDate, datePicker } = window.Zenban;
 
   const PRIORITIES = [["low", "Low"], ["medium", "Medium"], ["high", "High"]];
   let datalistCounter = 0;
@@ -92,8 +94,13 @@
     descriptionInput.name = "description";
     descriptionInput.value = card.description || "";
 
-    const row = el("div", "field-row");
-    row.append(field("Priority", prioritySelect), field("Assignee", assigneeInput));
+    const duePicker = datePicker({ value: card.due_date || null, readOnly });
+    // A <div>, not a <label>: a label would forward clicks on the calendar to its button.
+    const dueField = el("div", "field");
+    dueField.append(el("span", "field-label", "Due date"), duePicker.node);
+
+    const row = el("div", "field-row field-row--3");
+    row.append(field("Priority", prioritySelect), field("Assignee", assigneeInput), dueField);
 
     const parts = [header, field("Title", titleInput), row, field("Description", descriptionInput)];
 
@@ -170,6 +177,13 @@
       dialog.remove();
       if (opener && opener.isConnected && opener.focus) opener.focus();
     });
+    // Escape closes the open calendar first, not the whole popup.
+    dialog.addEventListener("cancel", (event) => {
+      if (duePicker.isOpen) {
+        event.preventDefault();
+        duePicker.close();
+      }
+    });
     closeBtn.addEventListener("click", close);
     cancelBtn.addEventListener("click", close);
     titleInput.addEventListener("input", () => {
@@ -195,6 +209,7 @@
         title: titleInput.value.trim(),
         priority: prioritySelect.value,
         assignee: assigneeInput.value.trim(),
+        due_date: duePicker.value,
         description: descriptionInput.value,
       };
       if (!values.title) {

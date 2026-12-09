@@ -6,6 +6,7 @@ Usage, from the repo root:
 
 Adds cards to the database used by the server ($ZENBAN_DB, or zenban.db at the
 repo root) in each status: backlog, todo, in_progress, done and archived.
+About 4 cards in 10 get a due date around today.
 Existing cards are kept. Run tools/reset_db.py first for a clean start at ZEN-1.
 The output is the same on every run (fixed random seed). The server can stay running.
 """
@@ -97,9 +98,15 @@ def main():
                 # Archive order look like real life (dates aren't editable in the app).
                 created = now - timedelta(days=rng.randint(10, 60), minutes=rng.randint(0, 600))
                 updated = created + timedelta(days=rng.randint(0, 9), minutes=rng.randint(0, 600))
+                # About 4 cards in 10 get a due date, from a week ago to 3 weeks
+                # ahead, so the board shows normal, "soon" and overdue dates.
+                due = None
+                if rng.random() < 0.4:
+                    due = (now + timedelta(days=rng.randint(-7, 21))).date().isoformat()
                 with transaction(conn):
-                    conn.execute("UPDATE card SET created_at = ?, updated_at = ? WHERE id = ?",
-                                 (iso(created), iso(min(updated, now)), card["id"]))
+                    conn.execute(
+                        "UPDATE card SET created_at = ?, updated_at = ?, due_date = ? WHERE id = ?",
+                        (iso(created), iso(min(updated, now)), due, card["id"]))
         counts = dict(conn.execute("SELECT status, COUNT(*) FROM card GROUP BY status"))
     finally:
         conn.close()

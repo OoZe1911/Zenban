@@ -25,6 +25,7 @@ def test_assets_are_self_hosted(client):
                  "/static/js/board.js", "/static/js/card-modal.js",
                  "/static/js/dnd.js", "/static/js/backlog.js",
                  "/static/js/archive.js", "/static/js/filters.js",
+                 "/static/js/date-picker.js",
                  "/static/fonts/InterVariable.woff2",
                  "/static/favicon.svg"):
         resp = client.get(path)

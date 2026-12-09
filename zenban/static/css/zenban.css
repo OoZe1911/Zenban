@@ -608,3 +608,118 @@ body {
 }
 .btn-clear:hover { background: rgba(255, 255, 255, 0.26); }
 .btn-clear[hidden] { display: none; }
+
+/* --- Due date: chip on board cards, picker in the card popup ------------- */
+
+:root {
+  --due-soon: #B45309;      /* orange, readable on white */
+  --due-overdue: var(--prio-high-fg);
+}
+
+.card-meta { flex-wrap: wrap; row-gap: 6px; }
+
+.due {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.due .icon { width: 14px; height: 14px; stroke-width: 2.2; }
+.due--soon { color: var(--due-soon); }
+.due--overdue { color: var(--due-overdue); }
+.due--soon .icon, .due--overdue .icon { stroke-width: 2.4; }
+
+.field-row--3 { grid-template-columns: 1fr 1fr 1.15fr; }
+
+.date-picker { position: relative; }
+
+.date-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 34px;      /* room for the × button */
+  text-align: left;
+  cursor: pointer;
+}
+.date-trigger .icon { width: 16px; height: 16px; flex-shrink: 0; color: var(--text-subtle); }
+.date-trigger-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.date-trigger.is-empty .date-trigger-text { color: var(--text-subtle); font-weight: 400; }
+
+.date-clear {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-subtle);
+  cursor: pointer;
+}
+.date-clear:hover { background: #F1F3F6; color: var(--text); }
+.date-clear .icon { width: 14px; height: 14px; stroke-width: 2.4; }
+.date-clear[hidden] { display: none; }
+
+.date-picker.is-readonly .date-trigger { cursor: default; }
+
+.calendar {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 280px;
+  padding: 12px;
+  border: 1px solid #E1E4E9;
+  border-radius: 12px;
+  background: #FFFFFF;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+}
+.calendar[hidden] { display: none; }
+
+.calendar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.calendar-month { font-size: 14px; font-weight: 700; }
+.calendar-nav { width: 30px; height: 30px; }
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+.calendar-weekday {
+  padding: 4px 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-subtle);
+  text-align: center;
+}
+.calendar-day {
+  height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: 500 13px "Inter", system-ui, sans-serif;
+  cursor: pointer;
+}
+.calendar-day:hover { background: #EEF3F9; }
+.calendar-day.is-today { box-shadow: inset 0 0 0 1.5px var(--blue); font-weight: 700; }
+.calendar-day.is-selected { background: var(--blue); color: #FFFFFF; }
+.calendar-day:focus { outline: none; }
+.calendar-day:focus-visible { box-shadow: 0 0 0 3px rgba(47, 93, 140, 0.35); }
+.calendar-day.is-selected.is-today { box-shadow: inset 0 0 0 1.5px var(--blue), inset 0 0 0 3px #FFFFFF; }
