@@ -35,6 +35,7 @@ Env vars: `ZENBAN_DB` (default `zenban.db` at repo root), `ZENBAN_HOST`, `ZENBAN
   - Shared scripts, all exposed on `window.Zenban`, loaded in this order:
     - `js/common.js`: `api()`, `moveCard()`, `makeLoader()`, `startPolling()`, error banner, avatar, priority pill, inline SVG icons, date formatting.
     - `js/card-modal.js`: the `<dialog>` card form, plus `openCreateCard()` / `openEditCard()` (each page passes its own status and popup actions), `openViewCard()` (read-only, for archived cards) and `openConfirm()`, the custom confirmation popup.
+    - `js/filters.js`: search (key or title, contains, case- and accent-insensitive) and assignee filters on every page, saved in `localStorage`. Filtering only hides items (`.is-filtered-out`), so drag & drop positions stay correct in the full list.
     - `js/dnd.js`: `enableDragAndDrop()`, generic over `[data-status]` containers holding a `[data-cards]` list, used for both board cards and backlog rows.
   - Insert user data with `textContent` only, never `innerHTML` (XSS).
   - Fonts and icons are **self-hosted**, with no CDN, because the server runs on a LAN: Inter in `static/fonts/` with its OFL license, and icons as inline SVG. `tests/test_pages.py` checks that nothing is loaded from the internet.
@@ -55,6 +56,7 @@ Env vars: `ZENBAN_DB` (default `zenban.db` at repo root), `ZENBAN_HOST`, `ZENBAN
 - Moves are free between `todo`, `in_progress` and `done`. Any board card can go back to `backlog`. Backlog has a "Send to To Do" button.
 - Archive from any status (the action lives in the edit popup). Archived cards are read-only: clicking one opens the card popup in view mode. Restore → `done`. Delete is only allowed for archived cards, with a custom HTML confirmation modal (never `window.confirm`).
 - Backlog and Archive are **list views** (Jira-like). Backlog rows are reorderable by drag & drop.
+- Every page has the same filters: a search box ("contains", on the key or the title) and an assignee dropdown (Everyone, Unassigned, or a name already used). They combine, and stay the same when switching pages.
 
 ## UI / design (direction "B", chosen by the user)
 

@@ -12,6 +12,7 @@
   function renderRow(card) {
     const row = el("div", "row");
     row.dataset.id = card.id;
+    Zenban.tagForFilters(row, card);
     row.draggable = true;
     row.tabIndex = 0;   // reachable with Tab, Enter opens it
     row.setAttribute("aria-label", `${card.key}: ${card.title}`);
@@ -41,16 +42,19 @@
     return row;
   }
 
+  // Filters, summary and empty message, from what is in the DOM.
   function updateListChrome() {
-    const count = rows.querySelectorAll(".row").length;
-    summary.textContent = count === 1
-      ? "1 card · drag rows to set the priority order"
-      : `${count} cards · drag rows to set the priority order`;
-    const empty = rows.querySelector(".list-empty");
-    if (count === 0 && !empty) {
-      rows.appendChild(el("p", "list-empty", "The backlog is empty. Use Create to prepare cards in advance."));
-    }
-    if (count > 0 && empty) empty.remove();
+    const { visible, total } = Zenban.applyFilters(rows);
+    const cards = total === 1 ? "1 card" : `${total} cards`;
+    summary.textContent = (Zenban.filtersActive() ? `${visible} of ${cards} shown` : cards)
+      + " · drag rows to set the priority order";
+    const message = total === 0
+      ? "The backlog is empty. Use Create to prepare cards in advance."
+      : visible === 0 ? "No cards match the filters." : "";
+    let empty = rows.querySelector(".list-empty");
+    if (message && !empty) empty = rows.appendChild(el("p", "list-empty"));
+    if (empty && message) empty.textContent = message;
+    else if (empty) empty.remove();
   }
 
   const loadBacklog = Zenban.makeLoader({
@@ -135,6 +139,7 @@
     });
   });
 
+  Zenban.mountFilters(document.getElementById("filters"), updateListChrome);
   loadBacklog();
   Zenban.startPolling(() => loadBacklog({ onlyIfChanged: true }));
 })();

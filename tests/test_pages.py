@@ -21,7 +21,7 @@ def test_assets_are_self_hosted(client):
     for path in ("/static/css/zenban.css", "/static/js/common.js",
                  "/static/js/board.js", "/static/js/card-modal.js",
                  "/static/js/dnd.js", "/static/js/backlog.js",
-                 "/static/js/archive.js",
+                 "/static/js/archive.js", "/static/js/filters.js",
                  "/static/fonts/InterVariable.woff2",
                  "/static/favicon.svg"):
         resp = client.get(path)

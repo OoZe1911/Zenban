@@ -9,6 +9,7 @@
   function renderCard(card) {
     const node = el("article", "card");
     node.dataset.id = card.id;
+    Zenban.tagForFilters(node, card);
     node.draggable = true;
     node.tabIndex = 0;   // reachable with Tab, Enter opens it
     node.setAttribute("aria-label", `${card.key}: ${card.title}`);
@@ -36,15 +37,17 @@
     column.querySelector("[data-cards]").replaceChildren(...cards.map(renderCard));
   }
 
-  // Counts and "No cards" messages, from what is in the DOM.
+  // Filters, counts and "No cards" messages, from what is in the DOM.
   function updateColumnsChrome() {
     for (const column of board.querySelectorAll(".column")) {
       const list = column.querySelector("[data-cards]");
-      const count = list.querySelectorAll(".card").length;
-      column.querySelector("[data-count]").textContent = count;
-      const empty = list.querySelector(".column-empty");
-      if (count === 0 && !empty) list.appendChild(el("p", "column-empty", "No cards"));
-      if (count > 0 && empty) empty.remove();
+      const counts = Zenban.applyFilters(list);
+      column.querySelector("[data-count]").textContent = Zenban.countLabel(counts);
+      const message = counts.total === 0 ? "No cards" : counts.visible === 0 ? "No matching cards" : "";
+      let empty = list.querySelector(".column-empty");
+      if (message && !empty) empty = list.appendChild(el("p", "column-empty"));
+      if (empty && message) empty.textContent = message;
+      else if (empty) empty.remove();
     }
   }
 
@@ -119,6 +122,7 @@
     });
   });
 
+  Zenban.mountFilters(document.getElementById("filters"), updateColumnsChrome);
   loadBoard();
   Zenban.startPolling(() => loadBoard({ onlyIfChanged: true }));
 })();

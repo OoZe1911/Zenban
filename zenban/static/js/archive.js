@@ -11,6 +11,7 @@
   function renderRow(card) {
     const row = el("div", "row row--archive");
     row.dataset.id = card.id;
+    Zenban.tagForFilters(row, card);
     row.tabIndex = 0;   // reachable with Tab, Enter opens it
     row.setAttribute("aria-label", `${card.key}: ${card.title}`);
 
@@ -48,13 +49,18 @@
     return row;
   }
 
+  // Filters, summary and empty message, from what is in the DOM.
   function updateListChrome() {
-    const count = rows.querySelectorAll(".row").length;
-    summary.textContent = (count === 1 ? "1 archived card" : `${count} archived cards`)
+    const { visible, total } = Zenban.applyFilters(rows);
+    const cards = total === 1 ? "1 archived card" : `${total} archived cards`;
+    summary.textContent = (Zenban.filtersActive() ? `${visible} of ${cards} shown` : cards)
       + " · restore sends a card back to Done";
-    if (count === 0 && !rows.querySelector(".list-empty")) {
-      rows.appendChild(el("p", "list-empty", "No archived cards."));
-    }
+    const message = total === 0 ? "No archived cards."
+      : visible === 0 ? "No cards match the filters." : "";
+    let empty = rows.querySelector(".list-empty");
+    if (message && !empty) empty = rows.appendChild(el("p", "list-empty"));
+    if (empty && message) empty.textContent = message;
+    else if (empty) empty.remove();
   }
 
   const loadArchive = Zenban.makeLoader({
@@ -119,6 +125,7 @@
     }
   });
 
+  Zenban.mountFilters(document.getElementById("filters"), updateListChrome);
   loadArchive();
   Zenban.startPolling(() => loadArchive({ onlyIfChanged: true }));
 })();

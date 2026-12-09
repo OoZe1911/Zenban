@@ -90,7 +90,7 @@
 
       const list = container.querySelector("[data-cards]");
       const before = itemsOf(list).find((n) => {
-        if (n === drag.node) return false;
+        if (n === drag.node || n.classList.contains("is-filtered-out")) return false;
         const rect = n.getBoundingClientRect();
         return event.clientY < rect.top + rect.height / 2;
       });

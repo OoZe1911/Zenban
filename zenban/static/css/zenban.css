@@ -553,3 +553,58 @@ body {
 .modal--readonly .input:focus { border-color: #E6E9EE; box-shadow: none; }
 .modal--readonly .input--description { resize: none; }
 .modal--readonly select.input { appearance: none; }
+
+/* --- Filters (search + assignee), on every page ------------------------- */
+
+.is-filtered-out { display: none; }
+
+.filter-bar { padding: 16px 24px 0; }
+.filter-bar + .board { padding-top: 16px; }
+
+.page-header { align-items: center; }
+.page-filters { margin-left: auto; }
+
+.filters { display: flex; align-items: center; gap: 10px; }
+
+.filter-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.filter-search .icon {
+  position: absolute;
+  left: 11px;
+  color: var(--text-subtle);
+  pointer-events: none;
+}
+
+.filter-input,
+.filter-select {
+  height: 38px;
+  border: 2px solid transparent;
+  border-radius: 9px;
+  background: #FFFFFF;
+  color: var(--text);
+  font: 500 14px "Inter", system-ui, sans-serif;
+}
+.filter-input { width: 260px; padding: 0 12px 0 34px; }
+.filter-select { min-width: 180px; padding: 0 10px; cursor: pointer; }
+.filter-input:focus,
+.filter-select:focus { outline: none; border-color: #F2B33D; }
+
+/* An active filter is outlined, so nobody wonders where the cards went. */
+.filter-search.is-active .filter-input,
+.filter-select.is-active { border-color: #F2B33D; }
+
+.btn-clear {
+  height: 38px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+  font: 600 13px "Inter", system-ui, sans-serif;
+  cursor: pointer;
+}
+.btn-clear:hover { background: rgba(255, 255, 255, 0.26); }
+.btn-clear[hidden] { display: none; }
