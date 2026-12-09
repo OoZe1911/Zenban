@@ -15,12 +15,13 @@ Guiding principle: **K.I.S.S.** Build small bricks one after the other, each one
 ```bash
 ./venv/bin/python -m pip install -r requirements-dev.txt   # dependencies
 ./venv/bin/python run.py                                    # dev server on http://127.0.0.1:8000
+./start.sh  /  ./stop.sh                                    # same server in the background (logs/zenban.log, rotated)
 ./venv/bin/python -m pytest                                 # tests (must stay green)
 ./venv/bin/python tools/reset_db.py                         # delete all cards (asks first; --yes to skip)
 ./venv/bin/python tools/seed_demo.py                        # add 20 fake cards per status (--per-status N)
 ```
 
-Env vars: `ZENBAN_DB` (default `zenban.db` at repo root), `ZENBAN_HOST`, `ZENBAN_PORT` (default 8000; avoid 5000, used by macOS AirPlay), `ZENBAN_DEBUG=1`.
+Env vars: `ZENBAN_DB` (default `zenban.db` at repo root), `ZENBAN_HOST`, `ZENBAN_PORT` (default 8000; avoid 5000, used by macOS AirPlay), `ZENBAN_DEBUG=1`, `ZENBAN_LOG_FILE` (rotated log file, set by `start.sh`).
 
 ## Architecture
 
@@ -38,12 +39,13 @@ Env vars: `ZENBAN_DB` (default `zenban.db` at repo root), `ZENBAN_HOST`, `ZENBAN
     - `js/filters.js`: search (key or title, contains, case- and accent-insensitive) and assignee filters on every page, saved in `localStorage`. Filtering only hides items (`.is-filtered-out`), so drag & drop positions stay correct in the full list.
     - `js/dnd.js`: `enableDragAndDrop()`, generic over `[data-status]` containers holding a `[data-cards]` list, used for both board cards and backlog rows.
   - Insert user data with `textContent` only, never `innerHTML` (XSS).
+  - Use **relative paths only** (`static/...`, `api/...`, `./`, `backlog`), never a leading `/`: the app is served under `/zenban/` behind a Caddy reverse proxy that strips the prefix. All pages stay at the same level for this to work. `tests/test_pages.py` checks it.
   - Fonts and icons are **self-hosted**, with no CDN, because the server runs on a LAN: Inter in `static/fonts/` with its OFL license, and icons as inline SVG. `tests/test_pages.py` checks that nothing is loaded from the internet.
 - **Multi-user sync**: every page polls its data every 5 s with `Zenban.startPolling()`; last write wins.
   - Polling is skipped while a popup is open, a drag is in progress (`Zenban.isDragging()`) or the tab is hidden. It runs again as soon as the tab is visible.
   - Pages load through `Zenban.makeLoader()`. `load()` always re-renders (after the user's own actions). `load({ onlyIfChanged: true })` (polling) re-renders only if the server data changed, which keeps hover, scroll and keyboard focus.
   - Error banner: load errors stay until the server is reachable again; action errors (`showError`) hide after 10 s.
-- **Deployment target**: Red Hat server on a secured LAN with no login. Development happens on the user's Mac.
+- **Deployment target**: Red Hat 9 server on a secured LAN with no login, Python 3.12 (keep the code compatible with it), behind Caddy at `http://<server>/zenban/`. Development happens on the user's Mac.
 - **Tests**: `tests/`, using the Flask test client and a temporary DB. The `fake_clock` fixture makes timestamps strictly increasing.
 
 ## Domain rules (agreed with the user)

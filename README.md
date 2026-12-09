@@ -24,6 +24,41 @@ python3 -m venv venv
 | `ZENBAN_HOST`  | `127.0.0.1`              | Listen address        |
 | `ZENBAN_PORT`  | `8000`                   | Listen port           |
 | `ZENBAN_DEBUG` | unset                    | `1` = Flask debug mode |
+| `ZENBAN_LOG_FILE` | unset (terminal)      | Log file, rotated at 5 MB, 3 old files kept |
+
+### In the background (server)
+
+```bash
+./start.sh    # keeps running after you log out; does nothing if already running
+./stop.sh     # stops it (forced after 10 s)
+```
+
+- Logs go to `logs/zenban.log`. The file is rotated at 5 MB and the 3 previous
+  files are kept (`zenban.log.1` to `.3`), so they never fill the disk.
+- `logs/startup.log` only holds what is printed before logging starts, such as a
+  crash at startup. It is emptied at each start.
+- The scripts find the process by the path of this folder's `run.py`, so they
+  never touch another program.
+- Set the variables above before `./start.sh` if needed, e.g. `ZENBAN_PORT=8001 ./start.sh`.
+
+## Serve under a path prefix (reverse proxy)
+
+Zenban only uses relative paths, so it works at the root of a server or under
+any prefix, with no setting. Example with [Caddy](https://caddyserver.com),
+serving it at `http://<server>/zenban/`:
+
+```
+:80 {
+    redir /zenban /zenban/
+
+    handle_path /zenban/* {
+        reverse_proxy 127.0.0.1:8000
+    }
+}
+```
+
+The trailing slash matters: `/zenban` must redirect to `/zenban/`, as above.
+After an update, force a reload in the browser (Cmd+Shift+R) to get the new scripts.
 
 ## Reset the database
 

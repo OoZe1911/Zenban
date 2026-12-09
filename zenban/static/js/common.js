@@ -95,7 +95,7 @@
   async function api(path, options = {}) {
     let response;
     try {
-      response = await fetch("/api" + path, {
+      response = await fetch("api" + path, {
         headers: { "Content-Type": "application/json" },
         ...options,
       });
