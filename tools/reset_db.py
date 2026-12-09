@@ -5,7 +5,8 @@ Usage, from the repo root:
     ./venv/bin/python tools/reset_db.py --yes    # no question asked
 
 Uses the same database as the server: $ZENBAN_DB, or zenban.db at the repo root.
-Keys restart at ZEN-1 afterwards. The server can stay running.
+Keys restart at ZEN-1 afterwards, even when the database had no cards left
+(e.g. all deleted from the Archive screen). The server can stay running.
 """
 
 import argparse
@@ -32,11 +33,20 @@ def main():
     conn = connect(path)
     try:
         count = conn.execute("SELECT COUNT(*) FROM card").fetchone()[0]
-        if count == 0:
-            print(f"{path} is already empty.")
+        # Highest id ever given (None if no card was ever created).
+        row = conn.execute("SELECT seq FROM sqlite_sequence WHERE name = 'card'").fetchone()
+        last_id = row[0] if row else None
+        if count == 0 and last_id is None:
+            print(f"{path} is already empty and the next card will be ZEN-1.")
             return 0
+        if count:
+            question = (f"Delete all {count} card(s) from {path} and restart numbering"
+                        " at ZEN-1? This cannot be undone.")
+        else:
+            question = (f"{path} has no cards, but numbering would continue after"
+                        f" ZEN-{last_id}. Restart it at ZEN-1?")
         if not args.yes:
-            answer = input(f"Delete all {count} card(s) from {path}? This cannot be undone. [y/N] ")
+            answer = input(question + " [y/N] ")
             if answer.strip().lower() not in ("y", "yes"):
                 print("Cancelled.")
                 return 1
@@ -47,7 +57,8 @@ def main():
     finally:
         conn.close()
 
-    print(f"Deleted {count} card(s). Next card will be ZEN-1.")
+    done = f"Deleted {count} card(s)." if count else "Numbering restarted."
+    print(f"{done} Next card will be ZEN-1.")
     return 0
 
 
