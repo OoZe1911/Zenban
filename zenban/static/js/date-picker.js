@@ -1,8 +1,15 @@
 // Small calendar to pick an optional day, used for the card's due date.
 //
-//   const picker = Zenban.datePicker({ value: "2026-12-24" or null, readOnly });
+//   const picker = Zenban.datePicker({
+//     value: "2026-12-24",           // or null
+//     readOnly: false,
+//     placeholder: "No due date",    // shown when no day is chosen
+//     onChange: (value) => {...},    // optional: called when a day is picked or cleared
+//   });
 //   form.appendChild(picker.node);
 //   picker.value   // "YYYY-MM-DD" or null
+//   picker.setValue("2026-12-24")   // from code: no onChange
+//   picker.open() / picker.close()
 //
 // A button shows the chosen day ("No due date" otherwise) and opens the
 // calendar below it. With no day chosen, the calendar opens on today, already
@@ -46,7 +53,7 @@
     return toISO(date);
   }
 
-  function datePicker({ value = null, readOnly = false } = {}) {
+  function datePicker({ value = null, readOnly = false, placeholder = "No due date", onChange } = {}) {
     let selected = value;      // the card's due date, or null
     let active = null;         // the day highlighted in the open calendar
 
@@ -88,7 +95,7 @@
     node.append(trigger, clearBtn, calendar);
 
     function renderTrigger() {
-      triggerText.textContent = selected ? formatDueDate(selected, { withYear: true }) : "No due date";
+      triggerText.textContent = selected ? formatDueDate(selected, { withYear: true }) : placeholder;
       trigger.classList.toggle("is-empty", !selected);
       clearBtn.hidden = !selected || readOnly;
     }
@@ -153,6 +160,7 @@
       selected = iso;
       renderTrigger();
       close();
+      if (onChange) onChange(selected);
     }
 
     trigger.addEventListener("click", () => (calendar.hidden ? open() : close()));
@@ -160,6 +168,7 @@
       selected = null;
       renderTrigger();
       trigger.focus();
+      if (onChange) onChange(selected);
     });
     prevBtn.addEventListener("click", () => { active = addMonths(active, -1); renderCalendar(); });
     nextBtn.addEventListener("click", () => { active = addMonths(active, 1); renderCalendar(); });
@@ -197,6 +206,11 @@
       node,
       get value() { return selected; },
       get isOpen() { return !calendar.hidden; },
+      setValue(iso) {
+        selected = iso;
+        renderTrigger();
+      },
+      open,
       close,
     };
   }

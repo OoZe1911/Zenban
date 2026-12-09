@@ -3,19 +3,9 @@
 
 (function () {
   const { el, icon, avatar, priorityPill, api, showError, moveCard, highlight,
-    formatDueDate, dueLevel } = window.Zenban;
+    dueChip } = window.Zenban;
   const BOARD_STATUSES = ["todo", "in_progress", "done"];
   const board = document.getElementById("board");
-
-  // Due date chip. Warning icon when fewer than 4 days are left (orange) or
-  // the day has passed (red); no warning on Done cards, they are finished.
-  function dueChip(card) {
-    const level = card.status === "done" ? "ok" : dueLevel(card.due_date);
-    const chip = el("span", "due due--" + level);
-    chip.appendChild(icon(level === "ok" ? "calendar" : "warning"));
-    chip.appendChild(document.createTextNode(formatDueDate(card.due_date)));
-    return chip;
-  }
 
   function renderCard(card) {
     const node = el("article", "card");

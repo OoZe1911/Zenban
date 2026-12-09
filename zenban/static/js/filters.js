@@ -1,20 +1,37 @@
-// Search and assignee filters, shown on every page and kept in localStorage,
-// so they stay the same when switching between Board, Backlog and Archive.
+// Search, assignee and due date filters, shown on every page and kept in
+// localStorage, so they stay the same when switching between Board, Backlog
+// and Archive.
 //
 //   Zenban.mountFilters(container, onChange);   // builds the filter bar
 //   Zenban.applyFilters(root) -> { visible, total }
 //
 // Filtering only hides items (class "is-filtered-out"): they stay in the DOM,
 // so drag & drop still computes positions in the full, unfiltered list.
-// Each item ([data-id]) carries data-key, data-title and data-assignee
-// (see tagForFilters).
+// Each item ([data-id]) carries data-key, data-title, data-assignee, data-due
+// and data-card-status (see tagForFilters; not data-status, which marks the
+// drag & drop lists).
 "use strict";
 
 (function () {
-  const { el, knownAssignees } = window.Zenban;
+  const { el, knownAssignees, datePicker, daysUntil, isFinished, todayISO } = window.Zenban;
   const STORAGE_KEY = "zenban.filters";
   const EVERYONE = "";
   const UNASSIGNED = "__unassigned__";
+
+  // Due date filter. "next7" keeps late cards too: everything to do within 7 days.
+  // A day picked in the calendar is stored as "on:YYYY-MM-DD".
+  const ANY_DUE = "";
+  const ON_A_DATE = "on";
+  const DUE_OPTIONS = [
+    [ANY_DUE, "Any due date"], ["overdue", "Overdue"], ["today", "Due today"],
+    ["next3", "Next 3 days"], ["next7", "Next 7 days"], ["next14", "Next 14 days"],
+    ["next30", "Next 30 days"], ["none", "No due date"], [ON_A_DATE, "On a date…"],
+  ];
+
+  function isValidDue(value) {
+    return DUE_OPTIONS.some(([v]) => v === value && v !== ON_A_DATE)
+      || /^on:\d{4}-\d{2}-\d{2}$/.test(value);
+  }
 
   // Case- and accent-insensitive: "chloe" finds "Chloé".
   function normalize(text) {
@@ -27,9 +44,10 @@
       return {
         text: typeof saved.text === "string" ? saved.text : "",
         assignee: typeof saved.assignee === "string" ? saved.assignee : EVERYONE,
+        due: isValidDue(saved.due) ? saved.due : ANY_DUE,
       };
     } catch (err) {
-      return { text: "", assignee: EVERYONE };
+      return { text: "", assignee: EVERYONE, due: ANY_DUE };
     }
   }
 
@@ -44,16 +62,31 @@
   }
 
   function isActive() {
-    return normalize(state.text) !== "" || state.assignee !== EVERYONE;
+    return normalize(state.text) !== "" || state.assignee !== EVERYONE || state.due !== ANY_DUE;
   }
 
   // Search: the text is contained in the key (ZEN-12) or in the title.
-  function matches({ key, title, assignee }) {
+  function matches({ key, title, assignee, due, cardStatus }) {
     const text = normalize(state.text);
     if (text && !normalize(key).includes(text) && !normalize(title).includes(text)) return false;
-    if (state.assignee === UNASSIGNED) return assignee.trim() === "";
-    if (state.assignee !== EVERYONE) return normalize(assignee) === normalize(state.assignee);
-    return true;
+    if (state.assignee === UNASSIGNED && assignee.trim() !== "") return false;
+    if (state.assignee !== EVERYONE && state.assignee !== UNASSIGNED
+        && normalize(assignee) !== normalize(state.assignee)) return false;
+    return matchesDue(due, cardStatus);
+  }
+
+  function matchesDue(due, cardStatus) {
+    const filter = state.due;
+    if (filter === ANY_DUE) return true;
+    if (filter === "none") return !due;
+    if (!due) return false;
+    if (filter.startsWith("on:")) return due === filter.slice(3);
+    const days = daysUntil(due);
+    const late = days < 0 && !isFinished(cardStatus);   // like the red warning
+    if (filter === "overdue") return late;
+    if (filter === "today") return days === 0;
+    const within = Number(filter.slice(4));             // "next7" -> 7
+    return late || (days >= 0 && days <= within);
   }
 
   // Store what the filters need on a rendered card or row.
@@ -61,6 +94,8 @@
     node.dataset.key = card.key;
     node.dataset.title = card.title;
     node.dataset.assignee = card.assignee;
+    node.dataset.due = card.due_date || "";
+    node.dataset.cardStatus = card.status;
   }
 
   function applyFilters(root) {
@@ -100,15 +135,42 @@
     const select = el("select", "filter-select");
     select.setAttribute("aria-label", "Show cards assigned to");
 
+    const dueSelect = el("select", "filter-select filter-select--due");
+    dueSelect.setAttribute("aria-label", "Show cards by due date");
+    for (const [value, label] of DUE_OPTIONS) {
+      const option = el("option", null, label);
+      option.value = value;
+      dueSelect.appendChild(option);
+    }
+    dueSelect.value = state.due.startsWith("on:") ? ON_A_DATE : state.due;
+
+    // "On a date…": the calendar's button appears next to the list.
+    const duePicker = datePicker({
+      value: state.due.startsWith("on:") ? state.due.slice(3) : null,
+      placeholder: "Pick a day",
+      onChange: (day) => {
+        if (day) {
+          update({ due: "on:" + day });
+        } else {                     // × clears the day: back to "Any due date"
+          dueSelect.value = ANY_DUE;
+          update({ due: ANY_DUE });
+          dueSelect.focus();
+        }
+      },
+    });
+    duePicker.node.classList.add("filter-date");
+
     const clear = el("button", "btn-clear", "Clear filters");
     clear.type = "button";
 
-    bar.append(search, select, clear);
+    bar.append(search, select, dueSelect, duePicker.node, clear);
     container.replaceChildren(bar);
 
     function refreshLook() {
       search.classList.toggle("is-active", normalize(state.text) !== "");
       select.classList.toggle("is-active", state.assignee !== EVERYONE);
+      dueSelect.classList.toggle("is-active", state.due !== ANY_DUE);
+      duePicker.node.hidden = !state.due.startsWith("on:");
       clear.hidden = !isActive();
     }
 
@@ -153,10 +215,24 @@
     });
     select.addEventListener("change", () => update({ assignee: select.value }));
     select.addEventListener("focus", refreshOptions);   // names may have changed
+    dueSelect.addEventListener("change", () => {
+      if (dueSelect.value !== ON_A_DATE) {
+        update({ due: dueSelect.value });
+        return;
+      }
+      // Start on today (preselected in the calendar), then let the user pick.
+      const day = duePicker.value || todayISO();
+      duePicker.setValue(day);
+      update({ due: "on:" + day });
+      duePicker.open();
+    });
     clear.addEventListener("click", () => {
       input.value = "";
       select.value = EVERYONE;
-      update({ text: "", assignee: EVERYONE });
+      dueSelect.value = ANY_DUE;
+      duePicker.close({ focusTrigger: false });
+      duePicker.setValue(null);
+      update({ text: "", assignee: EVERYONE, due: ANY_DUE });
       input.focus();
     });
 

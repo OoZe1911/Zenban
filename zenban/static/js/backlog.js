@@ -31,6 +31,10 @@
     assignee.appendChild(el("span", card.assignee ? "" : "row-muted", card.assignee || "Unassigned"));
     row.appendChild(assignee);
 
+    const due = el("span", "row-due");
+    if (card.due_date) due.appendChild(Zenban.dueChip(card));
+    row.appendChild(due);
+
     row.appendChild(el("span", "row-date", formatDay(card.created_at)));
 
     const send = el("button", "btn btn-outline btn-small");

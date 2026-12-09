@@ -65,11 +65,31 @@
 
   const DUE_SOON_DAYS = 4;   // fewer days left than this: orange warning
 
+  // Days from today to the due date: 0 today, 1 tomorrow, -2 two days ago.
+  function daysUntil(iso) {
+    return dayNumber(iso) - dayNumber(todayISO());
+  }
+
+  // Finished cards (Done, archived) are never late: no warning, not "overdue".
+  function isFinished(status) {
+    return status === "done" || status === "archived";
+  }
+
   // "overdue" once the day has passed, "soon" when fewer than 4 days are left, else "ok".
-  function dueLevel(iso) {
-    const days = dayNumber(iso) - dayNumber(todayISO());
+  function dueLevel(card) {
+    if (isFinished(card.status)) return "ok";
+    const days = daysUntil(card.due_date);
     if (days < 0) return "overdue";
     return days < DUE_SOON_DAYS ? "soon" : "ok";
+  }
+
+  // Due date chip: calendar icon, or an orange / red warning icon (see dueLevel).
+  function dueChip(card) {
+    const level = dueLevel(card);
+    const chip = el("span", "due due--" + level);
+    chip.appendChild(icon(level === "ok" ? "calendar" : "warning"));
+    chip.appendChild(document.createTextNode(formatDueDate(card.due_date)));
+    return chip;
   }
 
   // Avatar colors: all keep white initials readable (contrast >= 4.5:1).
@@ -251,6 +271,6 @@
 
   window.Zenban = {
     el, icon, avatar, priorityPill, api, showError, initials, avatarColor, knownAssignees,
-    formatDate, formatDay, todayISO, formatDueDate, dueLevel, STATUS_LABELS, moveCard, highlight, makeLoader, startPolling,
+    formatDate, formatDay, todayISO, formatDueDate, daysUntil, isFinished, dueChip, STATUS_LABELS, moveCard, highlight, makeLoader, startPolling,
   };
 })();

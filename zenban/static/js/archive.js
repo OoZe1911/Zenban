@@ -27,6 +27,10 @@
     assignee.appendChild(el("span", card.assignee ? "" : "row-muted", card.assignee || "Unassigned"));
     row.appendChild(assignee);
 
+    const due = el("span", "row-due");
+    if (card.due_date) due.appendChild(Zenban.dueChip(card));
+    row.appendChild(due);
+
     // Archiving is the card's last change (archived cards are read-only).
     row.appendChild(el("span", "row-date", formatDay(card.updated_at)));
 
