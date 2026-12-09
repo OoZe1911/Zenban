@@ -33,6 +33,15 @@ Delete every card (asks for confirmation; keys restart at ZEN-1). The server can
 ./venv/bin/python tools/reset_db.py          # or --yes to skip the question
 ```
 
+## Fake data for testing
+
+Add 20 fake cards in each status (backlog, To Do, In Progress, Done, archived). Existing cards are kept:
+
+```bash
+./venv/bin/python tools/reset_db.py --yes    # optional: start again from ZEN-1
+./venv/bin/python tools/seed_demo.py         # or --per-status 5
+```
+
 ## Tests
 
 ```bash
