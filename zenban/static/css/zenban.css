@@ -412,7 +412,8 @@ body {
 
 /* --- Edit popup --------------------------------------------------------- */
 
-.card:focus-visible { outline: 3px solid #F2B33D; outline-offset: 2px; }
+/* Drawn inside the card: the scrolling column would cut it off on the edges. */
+.card:focus-visible { outline: 3px solid #F2B33D; outline-offset: -3px; }
 
 .modal-title-group { display: flex; align-items: center; gap: 10px; }
 .modal-badge {
