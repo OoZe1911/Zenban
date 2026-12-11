@@ -1,9 +1,11 @@
 # Zenban
 
+![Zenban board](docs/ZenBan-screenshot.png)
+
 A deliberately simple kanban board (Zen + Kanban) for a small team.
 Three fixed columns (To Do, In Progress, Done), plus a Backlog and an Archive.
 
-Stack: Python / Flask, SQLite, vanilla HTML/CSS/JS (coming next).
+Stack: Python / Flask, SQLite, vanilla HTML/CSS/JS.
 
 ## Setup
 

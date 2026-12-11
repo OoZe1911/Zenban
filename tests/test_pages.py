@@ -27,7 +27,8 @@ def test_assets_are_self_hosted(client):
                  "/static/js/archive.js", "/static/js/filters.js",
                  "/static/js/date-picker.js",
                  "/static/fonts/InterVariable.woff2",
-                 "/static/favicon.svg"):
+                 "/static/favicon.ico",
+                 "/static/logo.png"):
         resp = client.get(path)
         assert resp.status_code == 200, path
         resp.close()
