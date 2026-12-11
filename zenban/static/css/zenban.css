@@ -487,6 +487,8 @@ body {
   background: #FFFFFF;
 }
 .row:first-child { border-top: none; }
+/* Same corners as the panel, or it would cut the corners of the yellow outline. */
+.row:last-child { border-radius: 0 0 var(--radius-column) var(--radius-column); }
 .row[draggable="true"] { cursor: grab; user-select: none; }
 .row:hover { background: #F7F9FB; }
 .row:focus-visible { outline: 3px solid #F2B33D; outline-offset: -3px; }
